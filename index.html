@@ -20,7 +20,8 @@
   h2{font-size:17px;margin:20px 0 4px}
   .clock{margin:10px 0 0;text-align:center;font-size:60px;font-weight:700;line-height:1.1;font-variant-numeric:tabular-nums}
   .phase{min-height:22px;margin:0 0 10px;text-align:center}
-  .row{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:10px}
+  .row{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-bottom:10px}
+  input[type=number]{width:96px;min-height:48px;padding:0 10px;font:inherit;color:inherit;background:#fff;border:1px solid #c4c4bf;border-radius:10px}
   .btn{flex:1;min-height:48px;padding:0 14px;font:inherit;border:1px solid #c4c4bf;border-radius:10px;background:#fff;color:inherit;cursor:pointer}
   .btn.go{background:#1d1f22;border-color:#1d1f22;color:#fff}
   .btn:disabled{opacity:.45;cursor:default}
@@ -61,12 +62,14 @@ const pickExercise = $('exercise'), pickWorkout = $('workout'), pickLevel = $('l
 const stage = $('stage'), canvas = $('view'), status = $('status'), button = $('play'), info = $('info');
 const SKIN = new THREE.Color(0xb4b6b9), HOT = new THREE.Color(0xe0392e), WARM = new THREE.Color(0xe79a8f);
 
-// What is saved on the phone, beside the last choice: the running timer, the finished workouts, the vibration switch.
+// What is saved on the phone, beside the last choice: the running timer, the finished workouts, the vibration switch, the sets.
 const load = (key, fallback) => { try { return JSON.parse(localStorage.getItem(key)) ?? fallback; } catch { return fallback; } };
 const save = (key, value) => localStorage.setItem(key, JSON.stringify(value));
 const results = load('results', []); // newest first: { id, level, at, seconds, rounds }
 let timer = load('timer', null); // the combo in progress, or null: { id, level, start, paused, pausedAt, minute, rounds }
 if (timer && !WORKOUTS.some(w => w.id === timer.id)) timer = null;
+const sets = load('sets', []); // oldest first: { id of the exercise, at, reps }
+const dateText = at => new Date(at).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
 
 // ---------- dashboard: the three dropdowns ----------
 const options = (list, first) => (first ? `<option value="">${first}</option>` : '') +
@@ -97,6 +100,7 @@ function show() {
   if (exercise) {
     info.innerHTML = exerciseInfo(exercise) + inProgress();
     if (exercise.clip) play(exercise);
+    drawSets();
   } else info.innerHTML = workout ? workoutInfo(workout) : '<p>Choose an exercise or a combo workout.</p>';
   if ($('buzz')) $('buzz').checked = localStorage.getItem('buzz') !== 'off';
   drawTimer();
@@ -108,7 +112,49 @@ const exerciseInfo = e => `<h1>${e.name}</h1>
   <p class="m"><span class="dot" style="background:#e0392e"></span>Main: ${names(e.main)}</p>
   <p class="m"><span class="dot" style="background:#e79a8f"></span>Helping: ${names(e.help)}</p>
   <ol>${e.steps.map(s => `<li>${s}</li>`).join('')}</ol>
-  <p class="tip"><b>Why:</b> ${e.tip}</p>`;
+  <p class="tip"><b>Why:</b> ${e.tip}</p>
+  <h2>Sets</h2>
+  <form class="row" id="addset">
+    <label class="m" for="reps">Reps</label>
+    <input id="reps" type="number" inputmode="numeric" min="1" max="999" required value="${sets.findLast(s => s.id === e.id)?.reps ?? ''}">
+    <button class="btn go">Add set</button>
+  </form>
+  <div id="setlist"></div>`;
+
+// ---------- set tracker ----------
+const dayOf = at => new Date(at).toDateString(); // the day on the user's own calendar
+// Sets grouped by day, newest day first; inside a day, in the order they were done. The list comes in oldest first.
+function byDay(list) {
+  const days = [];
+  for (const s of list) {
+    if (days[0]?.[0] !== dayOf(s.at)) days.unshift([dayOf(s.at), []]);
+    days[0][1].push(s);
+  }
+  return days;
+}
+{ // Self-check of the grouping. A failure shows as an error in the browser console.
+  const at = (day, hour) => new Date(2026, 0, day, hour).getTime();
+  const days = byDay([{ at: at(5, 9), reps: 10 }, { at: at(5, 23), reps: 8 }, { at: at(6, 0), reps: 12 }]);
+  console.assert(days.length === 2 && days[0][1][0].reps === 12 && days[1][1].map(s => s.reps).join() === '10,8', 'byDay', days);
+}
+function drawSets() {
+  const days = byDay(sets.filter(s => s.id === pickExercise.value));
+  const today = days[0]?.[0] === dayOf(Date.now()) ? days.shift()[1] : [];
+  const line = list => `${list.length} ${list.length === 1 ? 'set' : 'sets'} · ${list.map(s => s.reps).join(', ')} · ${list.reduce((n, s) => n + s.reps, 0)} reps`;
+  $('setlist').innerHTML = (today.length
+    ? `<p>Today: <b>${line(today)}</b></p><button class="link" type="button" data-act="unset">Remove last set</button>`
+    : '<p class="m">No sets today yet.</p>') + `
+    <h2>Earlier days</h2>
+    ${days.slice(0, 30).map(([, list]) => `<p class="m">${dateText(list[0].at)} · ${line(list)}</p>`).join('') || '<p class="m">Nothing yet.</p>'}`;
+}
+info.onsubmit = e => { // "Add set"
+  e.preventDefault();
+  const reps = Math.round(Number($('reps').value));
+  if (!(reps >= 1 && reps <= 999)) return;
+  sets.push({ id: pickExercise.value, at: Date.now(), reps });
+  save('sets', sets);
+  drawSets();
+};
 
 const TIMING = {
   amrap: minutes => `As many rounds as possible in ${minutes} minutes. One round:`,
@@ -137,8 +183,7 @@ function workoutInfo(w) {
     </div>
     <label class="m check"><input type="checkbox" id="buzz"> Vibrate at each new minute</label>`}
     <h2>History</h2>
-    ${results.filter(r => r.id === w.id).slice(0, 5).map(r => `<p class="m">${
-      new Date(r.at).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })} · ${
+    ${results.filter(r => r.id === w.id).slice(0, 5).map(r => `<p class="m">${dateText(r.at)} · ${
       LEVELS.find(l => l.id === r.level)?.name ?? r.level} · ${resultText(w, r)}</p>`).join('') || '<p class="m">No finished workouts yet.</p>'}`;
 }
 const inProgress = () => timer ? `<p class="tip" style="margin-top:12px">${WORKOUTS.find(w => w.id === timer.id).name} is in progress.
@@ -212,6 +257,12 @@ const ACTIONS = {
     timer = null;
   },
   back() { pickWorkout.value = timer.id; pickExercise.value = ''; choose(); },
+  unset() { // remove today's last set of this exercise
+    const last = sets.findLast(s => s.id === pickExercise.value && dayOf(s.at) === dayOf(Date.now()));
+    if (last) sets.splice(sets.indexOf(last), 1);
+    save('sets', sets);
+    drawSets();
+  },
 };
 info.onclick = e => {
   const b = e.target.closest('button');

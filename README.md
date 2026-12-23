@@ -13,7 +13,7 @@ It is a plain web page: HTML, CSS and JavaScript with [three.js](https://threejs
 | Dashboard | Pick an exercise, a combo workout and your level | works |
 | Exercise viewer | 3D animation, main and helping muscles, steps, "Why" tip | works: air squat, push-up, pull-up, sit-up |
 | Combo workouts | Cindy, Chelsea and Angie with the right timer, scaled to your level, results kept in a history | works, not yet tried on a phone |
-| Set tracker | Log sets and reps | planned |
+| Set tracker | Log sets and reps for each exercise, with a history by day | works, not yet tried on a phone |
 | Walk timer | Time a walk and estimate the steps | planned |
 | Install and offline | Add to the home screen, use without internet | planned |
 
@@ -69,6 +69,7 @@ Installing to the home screen and offline use are not built yet. Until then, the
 ## How to use it
 
 - **Exercise**: choose one from the first dropdown. Drag the figure to rotate it, pinch or scroll to zoom, and use Play / Pause.
+- **Sets**: under an exercise, type your reps and tap "Add set". Today's sets and their total show at once; earlier days are listed below.
 - **Combo workout**: choose one from the second dropdown and set your level. Tap Start. Tap "+1 round" after each round of Cindy, and Finish at the end. The result is added to the history under the timer.
 - Tap a movement in a combo to see its animation. "Back to the timer" returns to the running clock.
 - The timer keeps correct time while the screen is locked.
@@ -123,7 +124,7 @@ The first finds broken links between the documents; the second rebuilds `feature
 
 ## Contributing
 
-Issues and pull requests are welcome. Please keep the app free of a build step and of new dependencies, run the checks above, and write so a beginner can follow: the owner is new to programming.
+Issues and pull requests are welcome. [CONTRIBUTING.md](CONTRIBUTING.md) has the rules and the checks to run. The short version: no build step, no new dependencies, and write so a beginner can follow.
 
 ## Licence and credits
 

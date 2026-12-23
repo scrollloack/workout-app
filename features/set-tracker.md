@@ -1,16 +1,19 @@
 ---
 description: Logs sets and reps for the chosen exercise and keeps a history by day
-status: planned
+status: building
 ---
 # Set tracker
+
+Built so far: everything under "What the user sees", in `index.html`. Waiting for the owner to try it on a phone.
 
 ## What the user sees
 - Under the [exercise viewer](exercise-viewer.md): a number field for reps and an "Add set" button.
 - Today's sets for this exercise, with their total, and a way to remove the last one.
-- A history of earlier days for this exercise.
+- A history of earlier days for this exercise, newest first, up to 30 days.
+- The reps field starts at the reps of the last set, so repeating a set is one tap.
 
 ## Data it uses
-- The exercise id from [exercises.js](../data/exercises.js). Sets are saved on the phone.
+- The exercise id from [exercises.js](../data/exercises.js). Sets are saved on the phone as `sets`, oldest first: the exercise id, the time and the reps.
 
 ## Done when
 - [ ] Adding a set shows it at once and it is still there after a reload.

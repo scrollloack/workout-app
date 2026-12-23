@@ -8,8 +8,8 @@ status: building
 - A dropdown "Exercise" listing every exercise, in the order of the data file. An exercise with no animation yet is listed with "(animation coming)".
 - A dropdown "Combo workout" listing every combo.
 - A dropdown "Level": Beginner, Mid, Advanced. It scales the minutes and reps of combo workouts; the exercises themselves stay the same.
-- Picking an exercise opens the [exercise viewer](exercise-viewer.md). The [set tracker](set-tracker.md) will sit under it.
-- Picking a combo shows its plan. The timer arrives with the [combo screen](combo-workouts.md).
+- Picking an exercise opens the [exercise viewer](exercise-viewer.md). The [set tracker](set-tracker.md) sits under it.
+- Picking a combo shows its plan and the timer of the [combo screen](combo-workouts.md).
 - Only one is open at a time: picking from one dropdown clears the other.
 - The last choice and the level are still selected on the next visit.
 - A button for the [walk timer](walk-timer.md) is added when the walk timer is built.
