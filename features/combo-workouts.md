@@ -1,8 +1,10 @@
 ---
 description: Runs a preset combo workout (Cindy, Chelsea, Angie) with its timer and saves the result
-status: planned
+status: building
 ---
 # Combo workouts
+
+Built so far: everything under "What the user sees", in `index.html`. Waiting for the owner to try it on a phone.
 
 ## What the user sees
 - The plan of the chosen combo: each movement with its reps, and how the combo is timed.
@@ -12,15 +14,22 @@ status: planned
   - for time: a stopwatch.
 - The plan is scaled to the level chosen on the [dashboard](dashboard.md): minutes and reps only.
 - A vibration at each new minute, with a switch to turn it off.
-- Start, Pause and Finish buttons.
+- Start, Pause and Finish buttons. Start, Pause and Resume are one button.
+- One combo at a time: while one is in progress the level is locked, and other screens show a "Back to the timer" link.
+- When the time of a countdown runs out the clock stops at 00:00 and waits for Finish.
 - Tapping a movement opens it in the [exercise viewer](exercise-viewer.md).
 - On Finish, the result (rounds or time) is saved with the date and shown in a short history.
 
 ## Data it uses
-- [workouts.js](../data/workouts.js) for the plans. Results are saved on the phone.
+- [workouts.js](../data/workouts.js) for the plans.
+- Saved on the phone: `timer` (the combo in progress), `results` (finished workouts, newest first), `buzz` (the vibration switch).
 
 ## Done when
 - [ ] Cindy, Chelsea and Angie each show the right plan and the right kind of timer.
 - [ ] The timer keeps correct time when the screen is locked and reopened.
 - [ ] A finished workout appears in the history after a reload.
 - [ ] The phone vibrates at each new minute, and not when the switch is off.
+
+## Open questions
+- Should there be a Cancel button that stops a combo without saving it? Today the only way out of a started combo is Finish, which adds a line to the history. Recommended: yes.
+- Should the app keep the screen on while a combo runs? With the screen locked the time stays right, but the phone cannot vibrate until it is opened again. Recommended: yes.

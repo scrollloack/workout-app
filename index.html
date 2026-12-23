@@ -17,6 +17,16 @@
   #status{position:absolute;inset:0;margin:0;display:grid;place-items:center;color:#5c6066;pointer-events:none}
   #play{position:absolute;right:10px;bottom:10px;min-width:72px;min-height:44px;font:inherit;border:1px solid #c4c4bf;border-radius:10px;background:#fff;color:inherit;cursor:pointer}
   h1{font-size:22px;margin:14px 0 6px}
+  h2{font-size:17px;margin:20px 0 4px}
+  .clock{margin:10px 0 0;text-align:center;font-size:60px;font-weight:700;line-height:1.1;font-variant-numeric:tabular-nums}
+  .phase{min-height:22px;margin:0 0 10px;text-align:center}
+  .row{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:10px}
+  .btn{flex:1;min-height:48px;padding:0 14px;font:inherit;border:1px solid #c4c4bf;border-radius:10px;background:#fff;color:inherit;cursor:pointer}
+  .btn.go{background:#1d1f22;border-color:#1d1f22;color:#fff}
+  .btn:disabled{opacity:.45;cursor:default}
+  .link{min-height:40px;padding:0;font:inherit;border:0;background:none;color:#1a56a8;text-decoration:underline;cursor:pointer}
+  .check{display:flex;align-items:center;gap:8px;min-height:44px}
+  .check input{width:20px;height:20px}
   .m{margin:0 0 2px;font-size:14px;color:#5c6066}
   .dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px}
   ol,ul{margin:10px 0;padding-left:22px}
@@ -51,6 +61,13 @@ const pickExercise = $('exercise'), pickWorkout = $('workout'), pickLevel = $('l
 const stage = $('stage'), canvas = $('view'), status = $('status'), button = $('play'), info = $('info');
 const SKIN = new THREE.Color(0xb4b6b9), HOT = new THREE.Color(0xe0392e), WARM = new THREE.Color(0xe79a8f);
 
+// What is saved on the phone, beside the last choice: the running timer, the finished workouts, the vibration switch.
+const load = (key, fallback) => { try { return JSON.parse(localStorage.getItem(key)) ?? fallback; } catch { return fallback; } };
+const save = (key, value) => localStorage.setItem(key, JSON.stringify(value));
+const results = load('results', []); // newest first: { id, level, at, seconds, rounds }
+let timer = load('timer', null); // the combo in progress, or null: { id, level, start, paused, pausedAt, minute, rounds }
+if (timer && !WORKOUTS.some(w => w.id === timer.id)) timer = null;
+
 // ---------- dashboard: the three dropdowns ----------
 const options = (list, first) => (first ? `<option value="">${first}</option>` : '') +
   list.map(item => `<option value="${item.id}">${item.name}</option>`).join('');
@@ -74,11 +91,15 @@ function choose() {
 
 function show() {
   const exercise = EXERCISES.find(e => e.id === pickExercise.value), workout = WORKOUTS.find(w => w.id === pickWorkout.value);
+  if (timer) pickLevel.value = timer.level; // the level cannot change in the middle of a combo
+  pickLevel.disabled = !!timer;
   stage.hidden = !exercise?.clip;
   if (exercise) {
-    info.innerHTML = exerciseInfo(exercise);
+    info.innerHTML = exerciseInfo(exercise) + inProgress();
     if (exercise.clip) play(exercise);
   } else info.innerHTML = workout ? workoutInfo(workout) : '<p>Choose an exercise or a combo workout.</p>';
+  if ($('buzz')) $('buzz').checked = localStorage.getItem('buzz') !== 'off';
+  drawTimer();
 }
 
 const names = zones => Object.values(zones).join(', ');
@@ -94,14 +115,114 @@ const TIMING = {
   emom: minutes => `One round at the start of every minute, for ${minutes} minutes. One round:`,
   'for-time': () => 'One round, as fast as you can:',
 };
-function workoutInfo(w) {
-  const level = LEVELS.find(l => l.id === pickLevel.value) ?? LEVELS[0];
+// A combo at one level: only its minutes and reps change.
+function plan(w, levelId = pickLevel.value) {
+  const level = LEVELS.find(l => l.id === levelId) ?? LEVELS[0];
   const scale = n => Math.max(1, Math.round(n * level.scale));
-  return `<h1>${w.name}</h1>
-    <p class="m">${level.name} level</p>
-    <p>${TIMING[w.kind](scale(w.minutes))}</p>
-    <ul>${w.round.map(([id, reps]) => `<li>${scale(reps)} × ${EXERCISES.find(e => e.id === id).name}</li>`).join('')}</ul>`;
+  return { level, minutes: w.minutes && scale(w.minutes), round: w.round.map(([id, reps]) => [id, scale(reps)]) };
 }
+function workoutInfo(w) {
+  const p = plan(w);
+  return `<h1>${w.name}</h1>
+    <p class="m">${p.level.name} level</p>
+    <p>${TIMING[w.kind](p.minutes)}</p>
+    <ul>${p.round.map(([id, reps]) => `<li><button class="link" type="button" data-exercise="${id}">${reps} × ${EXERCISES.find(e => e.id === id).name}</button></li>`).join('')}</ul>
+    ${timer && timer.id !== w.id ? inProgress() : `
+    <p class="clock" id="clock" role="timer" aria-live="off"></p>
+    <p class="m phase" id="phase"></p>
+    <div class="row">
+      <button class="btn go" type="button" id="start" data-act="start"></button>
+      ${w.kind === 'amrap' ? '<button class="btn" type="button" id="round" data-act="round">+1 round</button>' : ''}
+      <button class="btn" type="button" id="finish" data-act="finish">Finish</button>
+    </div>
+    <label class="m check"><input type="checkbox" id="buzz"> Vibrate at each new minute</label>`}
+    <h2>History</h2>
+    ${results.filter(r => r.id === w.id).slice(0, 5).map(r => `<p class="m">${
+      new Date(r.at).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })} · ${
+      LEVELS.find(l => l.id === r.level)?.name ?? r.level} · ${resultText(w, r)}</p>`).join('') || '<p class="m">No finished workouts yet.</p>'}`;
+}
+const inProgress = () => timer ? `<p class="tip" style="margin-top:12px">${WORKOUTS.find(w => w.id === timer.id).name} is in progress.
+  <button class="link" type="button" data-act="back">Back to the timer</button></p>` : '';
+
+// ---------- combo timer ----------
+// Time is always worked out from the clock time of the start, never by counting ticks,
+// so it stays right while the screen is locked or the page is reloaded.
+const elapsed = t => ((t.pausedAt ?? Date.now()) - t.start - t.paused) / 1000; // seconds of work so far
+const clockText = s => String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0');
+const resultText = (w, r) => w.kind === 'amrap' ? r.rounds + (r.rounds === 1 ? ' round' : ' rounds')
+  : w.kind === 'emom' ? Math.floor(r.seconds / 60) + ' minutes' : clockText(r.seconds);
+
+// What the timer shows after `seconds` of work: a countdown for amrap, a countdown per minute for emom, a stopwatch for for-time.
+function reading(kind, minutes, seconds, rounds) {
+  const total = minutes * 60, over = kind !== 'for-time' && seconds >= total, s = Math.floor(over ? total : seconds);
+  return {
+    over,
+    clock: clockText(kind === 'for-time' ? s : over ? 0 : kind === 'emom' ? 60 - s % 60 : total - s),
+    label: kind === 'for-time' ? 'Tap Finish at your last rep.'
+      : kind === 'amrap' ? (over ? 'Time is up. Add your last round, then tap Finish. ' : '') + 'Rounds: ' + rounds
+      : over ? 'Time is up. Tap Finish to save.' : 'Minute ' + (Math.floor(s / 60) + 1) + ' of ' + minutes,
+  };
+}
+// Self-check of the clock maths. A failure shows as an error in the browser console.
+for (const [args, clock] of [[['amrap', 10, 65.4, 0], '08:55'], [['emom', 15, 125, 0], '00:55'],
+  [['for-time', undefined, 754, 0], '12:34'], [['amrap', 10, 9999, 0], '00:00']])
+  console.assert(reading(...args).clock === clock, 'reading', args, 'should show', clock);
+
+function drawTimer() {
+  if (!$('clock')) return; // another screen is showing
+  const w = WORKOUTS.find(x => x.id === pickWorkout.value);
+  const r = reading(w.kind, plan(w).minutes, timer ? elapsed(timer) : 0, timer ? timer.rounds : 0);
+  const set = (el, text) => { if (el.textContent !== text) el.textContent = text; };
+  set($('clock'), r.clock);
+  set($('phase'), r.label);
+  set($('start'), !timer ? 'Start' : timer.pausedAt ? 'Resume' : 'Pause');
+  $('start').disabled = r.over;
+  $('finish').disabled = !timer;
+  if ($('round')) $('round').disabled = !timer;
+}
+
+const buzz = pattern => { if (localStorage.getItem('buzz') !== 'off') navigator.vibrate?.(pattern); };
+setInterval(() => {
+  if (timer && !timer.pausedAt) {
+    const w = WORKOUTS.find(x => x.id === timer.id), seconds = elapsed(timer), total = plan(w, timer.level).minutes * 60;
+    if (w.kind !== 'for-time' && seconds >= total) { // time is up: stop the clock exactly at the end
+      timer.pausedAt = timer.start + timer.paused + total * 1000;
+      buzz([300, 150, 300]);
+      save('timer', timer);
+    } else if (Math.floor(seconds / 60) > timer.minute) { // a new minute has begun
+      timer.minute = Math.floor(seconds / 60);
+      buzz(200);
+      save('timer', timer);
+    }
+  }
+  drawTimer();
+}, 250);
+
+const ACTIONS = {
+  start() { // Start, Pause and Resume are the same button
+    const now = Date.now();
+    if (!timer) timer = { id: pickWorkout.value, level: pickLevel.value, start: now, paused: 0, pausedAt: null, minute: 0, rounds: 0 };
+    else if (timer.pausedAt) { timer.paused += now - timer.pausedAt; timer.pausedAt = null; }
+    else timer.pausedAt = now;
+  },
+  round() { timer.rounds++; },
+  finish() {
+    results.unshift({ id: timer.id, level: timer.level, at: Date.now(), seconds: Math.floor(elapsed(timer)), rounds: timer.rounds });
+    save('results', results);
+    timer = null;
+  },
+  back() { pickWorkout.value = timer.id; pickExercise.value = ''; choose(); },
+};
+info.onclick = e => {
+  const b = e.target.closest('button');
+  if (b?.dataset.exercise) { pickExercise.value = b.dataset.exercise; pickWorkout.value = ''; choose(); }
+  if (!b?.dataset.act) return;
+  ACTIONS[b.dataset.act]();
+  save('timer', timer);
+  if (b.dataset.act === 'finish') show(); // the level unlocks and the history gains a line
+  else { pickLevel.disabled = !!timer; drawTimer(); }
+};
+info.onchange = e => { if (e.target.id === 'buzz') localStorage.setItem('buzz', e.target.checked ? 'on' : 'off'); };
 
 // ---------- exercise viewer ----------
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
