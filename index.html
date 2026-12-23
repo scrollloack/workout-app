@@ -23,11 +23,12 @@
   .row{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-bottom:10px}
   input[type=number]{width:96px;min-height:48px;padding:0 10px;font:inherit;color:inherit;background:#fff;border:1px solid #c4c4bf;border-radius:10px}
   .btn{flex:1;min-height:48px;padding:0 14px;font:inherit;border:1px solid #c4c4bf;border-radius:10px;background:#fff;color:inherit;cursor:pointer}
-  .btn.go{background:#1d1f22;border-color:#1d1f22;color:#fff}
+  .btn.go,.btn[aria-pressed=true]{background:#1d1f22;border-color:#1d1f22;color:#fff}
+  .pick .btn{align-self:end;min-height:44px}
   .btn:disabled{opacity:.45;cursor:default}
   .link{min-height:40px;padding:0;font:inherit;border:0;background:none;color:#1a56a8;text-decoration:underline;cursor:pointer}
   .check{display:flex;align-items:center;gap:8px;min-height:44px}
-  .check input{width:20px;height:20px}
+  .check input[type=checkbox]{width:20px;height:20px}
   .m{margin:0 0 2px;font-size:14px;color:#5c6066}
   .dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px}
   ol,ul{margin:10px 0;padding-left:22px}
@@ -41,6 +42,7 @@
     <label>Exercise<select id="exercise"></select></label>
     <label>Combo workout<select id="workout"></select></label>
     <label>Level<select id="level"></select></label>
+    <button class="btn" id="walk" type="button">Walk timer</button>
   </div>
   <div id="stage">
     <canvas id="view" aria-label="3D animation of the exercise. Drag to rotate."></canvas>
@@ -62,12 +64,14 @@ const pickExercise = $('exercise'), pickWorkout = $('workout'), pickLevel = $('l
 const stage = $('stage'), canvas = $('view'), status = $('status'), button = $('play'), info = $('info');
 const SKIN = new THREE.Color(0xb4b6b9), HOT = new THREE.Color(0xe0392e), WARM = new THREE.Color(0xe79a8f);
 
-// What is saved on the phone, beside the last choice: the running timer, the finished workouts, the vibration switch, the sets.
+// What is saved on the phone, beside the last choice: the running timer, the finished workouts, the vibration switch, the sets, the walks.
 const load = (key, fallback) => { try { return JSON.parse(localStorage.getItem(key)) ?? fallback; } catch { return fallback; } };
 const save = (key, value) => localStorage.setItem(key, JSON.stringify(value));
 const results = load('results', []); // newest first: { id, level, at, seconds, rounds }
 let timer = load('timer', null); // the combo in progress, or null: { id, level, start, paused, pausedAt, minute, rounds }
 if (timer && !WORKOUTS.some(w => w.id === timer.id)) timer = null;
+const walks = load('walks', []); // newest first: { at, seconds, steps }
+let walk = load('walk', null); // the walk in progress, or null: { start, paused, pausedAt }
 const sets = load('sets', []); // oldest first: { id of the exercise, at, reps }
 const dateText = at => new Date(at).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
 
@@ -78,17 +82,20 @@ pickExercise.innerHTML = options(EXERCISES.map(e => ({ id: e.id, name: e.clip ? 
 pickWorkout.innerHTML = options(WORKOUTS, 'Choose…');
 pickLevel.innerHTML = options(LEVELS);
 
-// First visit shows the first exercise. ?show=workout:cindy&level=mid and ?still=0..1 exist for screenshots.
+// First visit shows the first exercise. ?show=workout:cindy&level=mid, ?show=walk and ?still=0..1 exist for screenshots.
 const params = new URLSearchParams(location.search), still = params.get('still');
 const [kind, id] = (params.get('show') ?? localStorage.getItem('show') ?? 'exercise:' + EXERCISES[0].id).split(':');
-(kind === 'workout' ? pickWorkout : pickExercise).value = id;
+(kind === 'workout' ? pickWorkout : pickExercise).value = id ?? '';
+let walkOpen = kind === 'walk';
 pickLevel.value = params.get('level') ?? localStorage.getItem('level') ?? LEVELS[0].id;
 
 pickExercise.onchange = () => { pickWorkout.value = ''; choose(); };
 pickWorkout.onchange = () => { pickExercise.value = ''; choose(); };
 pickLevel.onchange = () => { localStorage.setItem('level', pickLevel.value); show(); };
-function choose() {
-  localStorage.setItem('show', pickWorkout.value ? 'workout:' + pickWorkout.value : 'exercise:' + pickExercise.value);
+$('walk').onclick = () => { pickExercise.value = pickWorkout.value = ''; choose(true); };
+function choose(openWalk = false) {
+  walkOpen = openWalk;
+  localStorage.setItem('show', walkOpen ? 'walk' : pickWorkout.value ? 'workout:' + pickWorkout.value : 'exercise:' + pickExercise.value);
   show();
 }
 
@@ -97,13 +104,15 @@ function show() {
   if (timer) pickLevel.value = timer.level; // the level cannot change in the middle of a combo
   pickLevel.disabled = !!timer;
   stage.hidden = !exercise?.clip;
+  $('walk').setAttribute('aria-pressed', walkOpen);
   if (exercise) {
     info.innerHTML = exerciseInfo(exercise) + inProgress();
     if (exercise.clip) play(exercise);
     drawSets();
-  } else info.innerHTML = workout ? workoutInfo(workout) : '<p>Choose an exercise or a combo workout.</p>';
+  } else info.innerHTML = workout ? workoutInfo(workout) : walkOpen ? walkInfo() : '<p>Choose an exercise or a combo workout, or open the walk timer.</p>';
   if ($('buzz')) $('buzz').checked = localStorage.getItem('buzz') !== 'off';
   drawTimer();
+  drawWalk();
 }
 
 const names = zones => Object.values(zones).join(', ');
@@ -226,6 +235,37 @@ function drawTimer() {
   if ($('round')) $('round').disabled = !timer;
 }
 
+// ---------- walk timer ----------
+// A web page cannot count real steps, so the steps are estimated: minutes walked x steps per minute.
+const pace = () => Number(localStorage.getItem('pace')) || 100; // steps per minute
+const stepsText = steps => 'about ' + steps.toLocaleString() + ' steps';
+const walkInfo = () => `<h1>Walk timer</h1>
+  <p class="clock" id="walkclock" role="timer" aria-live="off"></p>
+  <p class="m phase" id="walksteps"></p>
+  <div class="row">
+    <button class="btn go" type="button" id="walkstart" data-act="walk"></button>
+    <button class="btn" type="button" id="walkstop" data-act="stop">Stop</button>
+  </div>
+  <label class="m check">Steps per minute <input id="pace" type="number" inputmode="numeric" min="40" max="200" value="${pace()}"></label>
+  <p class="m">The steps are an estimate from the time walked, not a count. A brisk walk is about 100 steps per minute.</p>
+  <h2>History</h2>
+  ${walks.slice(0, 10).map(w => `<p class="m">${dateText(w.at)} · ${clockText(w.seconds)} · ${stepsText(w.steps)}</p>`).join('') || '<p class="m">No walks yet.</p>'}` + inProgress();
+function drawWalk() {
+  if (!$('walkclock')) return; // another screen is showing
+  const seconds = walk ? Math.floor(elapsed(walk)) : 0;
+  const set = (el, text) => { if (el.textContent !== text) el.textContent = text; };
+  set($('walkclock'), clockText(seconds));
+  set($('walksteps'), stepsText(Math.round(seconds / 60 * pace())) + ' (estimated)');
+  set($('walkstart'), !walk ? 'Start' : walk.pausedAt ? 'Resume' : 'Pause');
+  $('walkstop').disabled = !walk;
+}
+info.oninput = e => { // the steps-per-minute setting; a value outside 40 to 200 is ignored
+  const n = Math.round(Number(e.target.value));
+  if (e.target.id !== 'pace' || !(n >= 40 && n <= 200)) return;
+  localStorage.setItem('pace', n);
+  drawWalk();
+};
+
 const buzz = pattern => { if (localStorage.getItem('buzz') !== 'off') navigator.vibrate?.(pattern); };
 setInterval(() => {
   if (timer && !timer.pausedAt) {
@@ -241,6 +281,7 @@ setInterval(() => {
     }
   }
   drawTimer();
+  drawWalk();
 }, 250);
 
 const ACTIONS = {
@@ -257,6 +298,18 @@ const ACTIONS = {
     timer = null;
   },
   back() { pickWorkout.value = timer.id; pickExercise.value = ''; choose(); },
+  walk() { // Start, Pause and Resume of the walk are the same button
+    const now = Date.now();
+    if (!walk) walk = { start: now, paused: 0, pausedAt: null };
+    else if (walk.pausedAt) { walk.paused += now - walk.pausedAt; walk.pausedAt = null; }
+    else walk.pausedAt = now;
+  },
+  stop() {
+    const seconds = Math.floor(elapsed(walk));
+    walks.unshift({ at: Date.now(), seconds, steps: Math.round(seconds / 60 * pace()) });
+    save('walks', walks);
+    walk = null;
+  },
   unset() { // remove today's last set of this exercise
     const last = sets.findLast(s => s.id === pickExercise.value && dayOf(s.at) === dayOf(Date.now()));
     if (last) sets.splice(sets.indexOf(last), 1);
@@ -270,8 +323,9 @@ info.onclick = e => {
   if (!b?.dataset.act) return;
   ACTIONS[b.dataset.act]();
   save('timer', timer);
-  if (b.dataset.act === 'finish') show(); // the level unlocks and the history gains a line
-  else { pickLevel.disabled = !!timer; drawTimer(); }
+  save('walk', walk);
+  if (['finish', 'stop'].includes(b.dataset.act)) show(); // the history gains a line, and after a combo the level unlocks
+  else { pickLevel.disabled = !!timer; drawTimer(); drawWalk(); }
 };
 info.onchange = e => { if (e.target.id === 'buzz') localStorage.setItem('buzz', e.target.checked ? 'on' : 'off'); };
 

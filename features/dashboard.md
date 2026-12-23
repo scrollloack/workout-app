@@ -10,9 +10,9 @@ status: building
 - A dropdown "Level": Beginner, Mid, Advanced. It scales the minutes and reps of combo workouts; the exercises themselves stay the same.
 - Picking an exercise opens the [exercise viewer](exercise-viewer.md). The [set tracker](set-tracker.md) sits under it.
 - Picking a combo shows its plan and the timer of the [combo screen](combo-workouts.md).
-- Only one is open at a time: picking from one dropdown clears the other.
+- Only one is open at a time: picking from one dropdown clears the other, and the walk timer clears both.
 - The last choice and the level are still selected on the next visit.
-- A button for the [walk timer](walk-timer.md) is added when the walk timer is built.
+- A "Walk timer" button that opens the [walk timer](walk-timer.md). It is dark while the walk timer is open.
 
 ## Data it uses
 - [exercises.js](../data/exercises.js) and [workouts.js](../data/workouts.js), which also holds the levels. The last choice and the level are saved on the phone.
