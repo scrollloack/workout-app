@@ -8,9 +8,9 @@ Built so far: air squat, push-up, pull-up and sit-up play in `index.html`, each 
 
 ## What the user sees
 - The 3D figure doing the exercise in a loop. Drag rotates it, pinch or scroll zooms.
-- Main muscles in red, helping muscles in light red, with both named under the figure.
-- A Play / Pause button. It starts paused when the phone has animations turned off.
-- The numbered steps and one "Why" tip.
+- Main muscles in red, helping muscles in light red, with both named in the corner of the picture.
+- A Play / Pause button on the picture. It starts paused when the phone has animations turned off.
+- The numbered steps under "Steps" and one tip under "Why". With "Sets" they are three sections; one is open at a time.
 - For an exercise with no animation yet: the steps and tip, and a note in place of the figure.
 
 ## Data it uses

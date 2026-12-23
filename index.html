@@ -4,54 +4,202 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Workout</title>
+<!-- Set the theme before the first paint, so the page never flashes the wrong look. ?theme= and ?mode= exist for screenshots. -->
+<script>{
+  const q = new URLSearchParams(location.search), pick = (key, allowed) => allowed.find(v => v === (q.get(key) ?? localStorage.getItem(key))) ?? allowed[0];
+  document.documentElement.dataset.theme = pick('theme', ['a', 'd', 'e']);
+  document.documentElement.className = pick('mode', ['light', 'dark']);
+}</script>
+<!-- Design tokens: spacing, corners, shadows and type sizes from Open Props; colours from Radix Colors. -->
+<link rel="stylesheet" href="vendor/open-props/sizes.min.css">
+<link rel="stylesheet" href="vendor/open-props/borders.min.css">
+<link rel="stylesheet" href="vendor/open-props/shadows.min.css">
+<link rel="stylesheet" href="vendor/open-props/fonts.min.css">
+<link rel="stylesheet" href="vendor/radix-colors/slate.css">
+<link rel="stylesheet" href="vendor/radix-colors/slate-dark.css">
+<link rel="stylesheet" href="vendor/radix-colors/gray.css">
+<link rel="stylesheet" href="vendor/radix-colors/gray-dark.css">
+<link rel="stylesheet" href="vendor/radix-colors/indigo.css">
+<link rel="stylesheet" href="vendor/radix-colors/indigo-dark.css">
+<link rel="stylesheet" href="vendor/radix-colors/red.css">
+<link rel="stylesheet" href="vendor/radix-colors/red-dark.css">
+<link rel="stylesheet" href="vendor/radix-colors/lime.css">
+<link rel="stylesheet" href="vendor/radix-colors/lime-dark.css">
+<link rel="stylesheet" href="vendor/radix-colors/teal.css">
+<link rel="stylesheet" href="vendor/radix-colors/violet.css">
+<link rel="stylesheet" href="vendor/radix-colors/orange.css">
 <style>
+  /* ---------- the colours of each theme (a = Tabs, d = Rows, e = Tiles), light first, then what dark changes ---------- */
+  html{color-scheme:light;--hot:#e0392e;--warm:#e79a8f}
+  html.dark{color-scheme:dark;--shadow-strength:30%}
+  html[data-theme=a]{--bg:var(--slate-3);--surface:var(--slate-1);--inset:var(--slate-4);--line:var(--slate-6);--text:var(--slate-12);--text-2:var(--slate-11);
+    --accent:var(--indigo-9);--on-accent:#fff;--ink:var(--indigo-11);--stage-1:var(--slate-1);--stage-2:var(--slate-5);--r-card:22px;--r-ctl:14px}
+  html.dark[data-theme=a]{--bg:var(--slate-1);--surface:var(--slate-3);--inset:var(--slate-5);--stage-1:var(--slate-6);--stage-2:var(--slate-2)}
+  html[data-theme=d]{--bg:var(--gray-1);--surface:var(--gray-1);--inset:var(--gray-3);--line:var(--gray-6);--text:var(--gray-12);--text-2:var(--gray-11);
+    --accent:var(--gray-12);--on-accent:var(--gray-1);--ink:var(--red-11);--stage-1:var(--gray-2);--stage-2:var(--gray-5);--r-card:16px;--r-ctl:12px}
+  html.dark[data-theme=d]{--surface:var(--gray-2);--stage-1:var(--gray-6);--stage-2:var(--gray-2)}
+  html[data-theme=e]{--bg:var(--indigo-2);--surface:var(--indigo-1);--inset:var(--indigo-4);--line:var(--indigo-6);--text:var(--slate-12);--text-2:var(--slate-11);
+    --accent:var(--lime-9);--on-accent:var(--lime-12);--ink:var(--lime-11);--stage-1:var(--indigo-1);--stage-2:var(--indigo-4);--r-card:22px;--r-ctl:16px}
+  html.dark[data-theme=e]{--bg:var(--indigo-1);--surface:var(--indigo-3);--on-accent:var(--indigo-1);--stage-1:var(--indigo-4);--stage-2:var(--indigo-1)}
+
+  /* ---------- the app shell: it fills the screen; only the middle changes, and only the middle may scroll ---------- */
   *{box-sizing:border-box}
   [hidden]{display:none!important}
-  body{margin:0;font:16px/1.45 system-ui,"Segoe UI",Roboto,sans-serif;background:#f1f1ef;color:#1d1f22}
-  main{max-width:560px;margin:0 auto;padding:12px}
-  .pick{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:12px}
-  .pick label,.field{display:grid;gap:4px;font-size:14px;color:#5c6066}
-  .field{margin-bottom:10px}
-  select{width:100%;min-height:44px;padding:0 10px;font:inherit;color:#1d1f22;background:#fff;border:1px solid #c4c4bf;border-radius:10px}
-  #stage{position:relative;aspect-ratio:4/5;max-height:72vh;width:100%;border-radius:14px;overflow:hidden;background:radial-gradient(circle at 50% 40%,#f6f6f4,#d9d9d5)}
+  body{margin:0;overflow:hidden;font:var(--font-size-1)/1.45 var(--font-system-ui);background:var(--bg);color:var(--text)}
+  button,select,input{font:inherit;color:inherit}
+  button,select,summary{cursor:pointer}
+  #app{display:flex;flex-direction:column;height:100dvh;max-width:560px;margin:0 auto}
+  #bar{display:flex;align-items:center;gap:var(--size-2);min-height:60px;padding:0 var(--size-3)}
+  #title{flex:1;min-width:0;display:flex;align-items:center}
+  #heading{margin:0;font-size:var(--font-size-4);line-height:1.2}
+  .sel{position:relative;display:inline-flex;align-items:center;max-width:100%}
+  .sel select{appearance:none;max-width:100%;min-height:44px;padding:0 30px 0 0;border:0;background:none;font-size:var(--font-size-4);font-weight:var(--font-weight-7)}
+  .sel .icon{position:absolute;right:0;pointer-events:none}
+  main{flex:1;min-height:0;display:flex;flex-direction:column}
+  #stage{position:relative;flex:1 1 0;min-height:150px;margin:0 var(--size-3);border-radius:var(--r-card);overflow:hidden;background:radial-gradient(circle at 50% 40%,var(--stage-1),var(--stage-2))}
   canvas{display:block;width:100%;height:100%;touch-action:none;cursor:grab}
-  #status{position:absolute;inset:0;margin:0;display:grid;place-items:center;color:#5c6066;pointer-events:none}
-  #play{position:absolute;right:10px;bottom:10px;min-width:72px;min-height:44px;font:inherit;border:1px solid #c4c4bf;border-radius:10px;background:#fff;color:inherit;cursor:pointer}
-  h1{font-size:22px;margin:14px 0 6px}
-  h2{font-size:17px;margin:20px 0 4px}
-  .clock{margin:10px 0 0;text-align:center;font-size:60px;font-weight:700;line-height:1.1;font-variant-numeric:tabular-nums}
+  #status{position:absolute;inset:0;margin:0;display:grid;place-items:center;color:var(--text-2);pointer-events:none}
+  #legend{position:absolute;left:10px;bottom:10px;right:66px;display:flex;flex-wrap:wrap;gap:6px;pointer-events:none}
+  #legend span{padding:3px 9px;border-radius:var(--radius-round);background:color-mix(in srgb,var(--surface) 88%,transparent);font-size:var(--font-size-0)}
+  #play{position:absolute;right:10px;bottom:10px;background:var(--accent);color:var(--on-accent)}
+  #info{overflow:auto;padding:var(--size-3)}
+  main[data-place=exercise] #info{flex:0 1 auto;max-height:58%}
+  main:not([data-place=exercise]) #info{flex:1}
+  #mini{display:flex;gap:1px}
+  #mini button{flex:1;display:flex;align-items:center;gap:var(--size-2);min-height:52px;padding:0 var(--size-3);border:0;background:var(--accent);color:var(--on-accent);font-weight:var(--font-weight-7)}
+  #mini b{margin-left:auto;font-size:var(--font-size-3);font-variant-numeric:tabular-nums}
+  #nav button{flex:1;border:0;background:none;color:var(--text-2);font-weight:var(--font-weight-6)}
+
+  /* ---------- parts every theme shares ---------- */
+  .icon{display:inline-block;flex:none;width:24px;height:24px;background:currentColor;-webkit-mask:var(--i) center/contain no-repeat;mask:var(--i) center/contain no-repeat}
+  .iconbtn{display:grid;place-items:center;flex:none;width:44px;height:44px;padding:0;border:0;border-radius:var(--radius-round);background:var(--surface)}
+  .btn{flex:1;min-height:48px;padding:0 var(--size-3);border:1px solid var(--line);border-radius:var(--r-ctl);background:var(--surface);font-weight:var(--font-weight-6)}
+  .btn.go{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+  button:disabled{opacity:.45;cursor:default}
+  .row,.step{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-bottom:10px}
+  .step{flex-wrap:nowrap}
+  .pm{display:grid;place-items:center;flex:none;width:48px;height:48px;padding:0;border:0;border-radius:var(--r-ctl);background:var(--inset)}
+  #reps{width:58px;height:48px;padding:0;border:0;background:none;text-align:center;font-size:var(--font-size-4);font-weight:var(--font-weight-7);-moz-appearance:textfield}
+  #reps::-webkit-inner-spin-button{appearance:none}
+  .chips{display:flex;flex-wrap:wrap;gap:var(--size-2);margin-bottom:var(--size-3)}
+  .chips button{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:0 14px;border:0;border-radius:var(--radius-round);background:var(--surface);box-shadow:inset 0 0 0 1px var(--line);color:var(--text-2);font-size:14px;font-weight:var(--font-weight-6)}
+  .chips [aria-pressed=true]{background:var(--text);box-shadow:none;color:var(--bg)}
+  .chips.moves button{color:var(--ink)}
+  .chips .icon{width:18px;height:18px}
+  .field{display:grid;gap:4px;margin-bottom:10px;font-size:14px;color:var(--text-2)}
+  .field select{width:100%;min-height:44px;padding:0 10px;border:1px solid var(--line);border-radius:var(--r-ctl);background:var(--surface);color:var(--text)}
+  .clock{margin:0;text-align:center;font-size:64px;font-weight:var(--font-weight-7);line-height:1.1;font-variant-numeric:tabular-nums}
   .phase{min-height:22px;margin:0 0 10px;text-align:center}
-  .row{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-bottom:10px}
-  input[type=number]{width:96px;min-height:48px;padding:0 10px;font:inherit;color:inherit;background:#fff;border:1px solid #c4c4bf;border-radius:10px}
-  .btn{flex:1;min-height:48px;padding:0 14px;font:inherit;border:1px solid #c4c4bf;border-radius:10px;background:#fff;color:inherit;cursor:pointer}
-  .btn.go,.btn[aria-pressed=true]{background:#1d1f22;border-color:#1d1f22;color:#fff}
-  .pick .btn{align-self:end;min-height:44px}
-  .btn:disabled{opacity:.45;cursor:default}
-  .link{min-height:40px;padding:0;font:inherit;border:0;background:none;color:#1a56a8;text-decoration:underline;cursor:pointer}
+  .link{min-height:40px;padding:0;border:0;background:none;color:var(--ink);text-decoration:underline}
   .check{display:flex;align-items:center;gap:8px;min-height:44px}
-  .check input[type=checkbox]{width:20px;height:20px}
-  .m{margin:0 0 2px;font-size:14px;color:#5c6066}
-  .dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px}
-  ol,ul{margin:10px 0;padding-left:22px}
-  .tip{margin:0;padding:10px 12px;border-radius:10px;background:#e7e7e3;font-size:15px}
+  .check input{width:20px;height:20px;accent-color:var(--accent)}
+  .m{margin:0 0 2px;font-size:14px;color:var(--text-2)}
+  .dot{display:inline-block;width:9px;height:9px;margin-right:5px;border-radius:50%}
+  ol{margin:0;padding-left:22px}
+  li{margin-bottom:4px}
+  .tip{margin:0;padding:10px 12px;border-radius:var(--r-ctl);background:var(--inset);font-size:15px}
+  summary{display:flex;align-items:center;min-height:44px;font-weight:var(--font-weight-6)}
+  summary::after{content:"";margin-left:auto;width:18px;height:18px;background:var(--text-2);transform:rotate(-90deg);
+    -webkit-mask:url(vendor/lucide/icons/chevron-down.svg) center/contain no-repeat;mask:url(vendor/lucide/icons/chevron-down.svg) center/contain no-repeat}
+  details[open] summary::after{transform:none}
+  dialog{width:min(340px,92vw);padding:var(--size-4);border:0;border-radius:var(--radius-3);background:var(--surface);color:var(--text);box-shadow:var(--shadow-5)}
+  dialog::backdrop{background:rgb(0 0 0/.45)}
+  dialog h2{margin:0 0 var(--size-3);font-size:var(--font-size-3)}
+
+  /* ---------- Steps, Why and Sets. Tabs and Tiles: three tabs over one panel. Rows: three rows that fold ---------- */
+  html:not([data-theme=d]) #panels{display:grid;grid-template-columns:repeat(3,1fr)}
+  html:not([data-theme=d]) #panels::before{content:"";grid-row:1;grid-column:1/-1;border-radius:12px;background:var(--inset)}
+  html:not([data-theme=d]) .tab{grid-row:1;z-index:1;min-height:38px;margin:3px;padding:0;border:0;border-radius:9px;background:none;color:var(--text-2);font-size:14px;font-weight:var(--font-weight-6)}
+  html:not([data-theme=d]) .tab[data-panel=steps]{grid-column:1}
+  html:not([data-theme=d]) .tab[data-panel=why]{grid-column:2}
+  html:not([data-theme=d]) .tab[data-panel=sets]{grid-column:3}
+  html:not([data-theme=d]) .tab[aria-expanded=true]{background:var(--surface);color:var(--text);box-shadow:var(--shadow-2)}
+  html:not([data-theme=d]) .tab :is(.icon,small){display:none}
+  html:not([data-theme=d]) .panel{grid-row:2;grid-column:1/-1;padding-top:12px}
+  html:not([data-theme=d]) main[data-place=exercise] #info{margin-top:var(--size-2);padding:12px var(--size-3) 6px;border-radius:24px 24px 0 0;background:var(--surface);box-shadow:var(--shadow-3)}
+  html:not([data-theme=d]) main[data-place=exercise] .iconbtn,html:not([data-theme=d]) main[data-place=exercise] #play{box-shadow:var(--shadow-2)}
+  html[data-theme=d] .tab{display:flex;align-items:center;gap:8px;width:100%;min-height:52px;padding:0;border:0;border-top:1px solid var(--line);background:none;text-align:left;font-weight:var(--font-weight-6)}
+  html[data-theme=d] .tab small{font-weight:var(--font-weight-4);color:var(--text-2)}
+  html[data-theme=d] .tab .icon{margin-left:auto;width:18px;height:18px;color:var(--text-2);transform:rotate(-90deg)}
+  html[data-theme=d] .tab[aria-expanded=true] .icon{transform:none}
+  html[data-theme=d] .panel{padding-bottom:14px}
+
+  /* ---------- Tabs (a): the three sections sit in a bar at the bottom, in reach of the thumb ---------- */
+  html[data-theme=a] #nav{order:9;display:flex;min-height:64px;border-top:1px solid var(--line);background:var(--surface)}
+  html[data-theme=a] #nav button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:var(--font-size-0)}
+  html[data-theme=a] #nav [aria-current=page]{color:var(--ink)}
+  html:not([data-theme=e]) #back{display:none}
+
+  /* ---------- Rows (d): the three sections are tabs at the top; one flat page ---------- */
+  html[data-theme=d] #nav{order:-1;display:flex;min-height:52px;border-bottom:1px solid var(--line)}
+  html[data-theme=d] #nav .icon{display:none}
+  html[data-theme=d] #nav [aria-current=page]{color:var(--text);box-shadow:inset 0 -3px 0 var(--red-9)}
+  html[data-theme=d] #bar{min-height:72px}
+  html[data-theme=d] .sel{flex:1;height:48px;padding:0 14px;border:1px solid var(--line);border-radius:var(--r-ctl)}
+  html[data-theme=d] .sel select{flex:1;font-size:var(--font-size-1);font-weight:var(--font-weight-6)}
+  html[data-theme=d] .sel .icon{right:12px}
+  html[data-theme=d] .iconbtn,html[data-theme=d] #play{border:1px solid var(--line);border-radius:var(--r-ctl);background:var(--surface);color:var(--text)}
+  html[data-theme=d] main[data-place=exercise] #info{padding-top:var(--size-2);padding-bottom:0}
+
+  /* ---------- Tiles (e): a home screen of tiles; each tile opens its own screen, with a way back ---------- */
+  html[data-theme=e] #nav{display:none}
+  .lab{margin:0 0 8px;font-size:var(--font-size-0);font-weight:var(--font-weight-7);letter-spacing:.08em;text-transform:uppercase;color:var(--text-2)}
+  .tiles{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px}
+  .tile{position:relative;height:112px;padding:0;border:0;border-radius:20px;overflow:hidden;color:#fff;text-align:left;background:linear-gradient(135deg,var(--tone),color-mix(in srgb,var(--tone),#000 50%))}
+  .tile:nth-child(4n+1){--tone:var(--indigo-9)}.tile:nth-child(4n+2){--tone:var(--teal-9)}.tile:nth-child(4n+3){--tone:var(--violet-9)}.tile:nth-child(4n){--tone:var(--orange-9)}
+  .tile img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+  .tile b{position:absolute;left:12px;bottom:10px;text-shadow:0 1px 3px rgb(0 0 0/.5)}
+  .cards{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:10px}
+  .card{display:flex;flex-direction:column;justify-content:center;min-height:66px;padding:8px 12px;border:0;border-radius:18px;background:var(--surface);box-shadow:var(--shadow-2);text-align:left}
+  .card span{font-size:13px;color:var(--text-2)}
+  .card.wide{flex-direction:row;align-items:center;justify-content:flex-start;gap:10px;width:100%;min-height:56px;font-weight:var(--font-weight-6)}
+  .card.wide span{margin-left:auto}
 </style>
 <script type="importmap">{"imports":{"three":"./vendor/three/build/three.module.js","three/addons/":"./vendor/three/examples/jsm/"}}</script>
 </head>
 <body>
-<main>
-  <div class="pick">
-    <label>Exercise<select id="exercise"></select></label>
-    <label>Combo workout<select id="workout"></select></label>
-    <label>Level<select id="level"></select></label>
-    <button class="btn" id="walk" type="button">Walk timer</button>
+<div id="app">
+  <header id="bar">
+    <button class="iconbtn" id="back" type="button" data-place="home" aria-label="Back to all workouts"><i class="icon" style="--i:url(vendor/lucide/icons/arrow-left.svg)"></i></button>
+    <div id="title">
+      <h1 id="heading"></h1>
+      <span class="sel" id="sel-exercise"><select id="exercise" aria-label="Exercise"></select><i class="icon" style="--i:url(vendor/lucide/icons/chevron-down.svg)"></i></span>
+      <span class="sel" id="sel-workout"><select id="workout" aria-label="Combo workout"></select><i class="icon" style="--i:url(vendor/lucide/icons/chevron-down.svg)"></i></span>
+    </div>
+    <button class="iconbtn" id="look" type="button" aria-label="Change the look"><i class="icon" style="--i:url(vendor/lucide/icons/palette.svg)"></i></button>
+  </header>
+  <nav id="nav" aria-label="Sections">
+    <button type="button" data-place="exercise"><i class="icon" style="--i:url(vendor/lucide/icons/dumbbell.svg)"></i>Exercises</button>
+    <button type="button" data-place="workout"><i class="icon" style="--i:url(vendor/lucide/icons/timer.svg)"></i>Combos</button>
+    <button type="button" data-place="walk"><i class="icon" style="--i:url(vendor/lucide/icons/footprints.svg)"></i>Walk</button>
+  </nav>
+  <main>
+    <div id="stage">
+      <canvas id="view" aria-label="3D animation of the exercise. Drag to rotate."></canvas>
+      <p id="status" role="status">Loading model…</p>
+      <div id="legend"></div>
+      <button class="iconbtn" id="play" type="button"></button>
+    </div>
+    <div id="info" aria-live="polite"></div>
+  </main>
+  <div id="mini"></div>
+</div>
+
+<dialog id="lookdlg" aria-labelledby="lookh">
+  <h2 id="lookh">Look</h2>
+  <p class="m">Layout</p>
+  <div class="chips">
+    <button type="button" data-theme="a">Tabs</button>
+    <button type="button" data-theme="d">Rows</button>
+    <button type="button" data-theme="e">Tiles</button>
   </div>
-  <div id="stage">
-    <canvas id="view" aria-label="3D animation of the exercise. Drag to rotate."></canvas>
-    <p id="status" role="status">Loading model…</p>
-    <button id="play" type="button">Pause</button>
+  <p class="m">Colours</p>
+  <div class="chips">
+    <button type="button" data-mode="light"><i class="icon" style="--i:url(vendor/lucide/icons/sun.svg)"></i>Light</button>
+    <button type="button" data-mode="dark"><i class="icon" style="--i:url(vendor/lucide/icons/moon.svg)"></i>Dark</button>
   </div>
-  <div id="info" aria-live="polite"></div>
-</main>
+  <form method="dialog" class="row" style="margin:0"><button class="btn go">Done</button></form>
+</dialog>
 
 <script type="module">
 import * as THREE from 'three';
@@ -61,11 +209,13 @@ import { EXERCISES } from './data/exercises.js';
 import { LEVELS, PACES, WORKOUTS } from './data/workouts.js';
 
 const $ = id => document.getElementById(id);
-const pickExercise = $('exercise'), pickWorkout = $('workout'), pickLevel = $('level');
-const stage = $('stage'), canvas = $('view'), status = $('status'), button = $('play'), info = $('info');
+const root = document.documentElement, main = document.querySelector('main');
+const pickExercise = $('exercise'), pickWorkout = $('workout');
+const stage = $('stage'), canvas = $('view'), status = $('status'), button = $('play'), info = $('info'), mini = $('mini');
 const SKIN = new THREE.Color(0xb4b6b9), HOT = new THREE.Color(0xe0392e), WARM = new THREE.Color(0xe79a8f);
+const icon = name => `<i class="icon" style="--i:url(vendor/lucide/icons/${name}.svg)"></i>`;
 
-// What is saved on the phone, beside the last choice: the running timer, the finished workouts, the vibration switch, the sets, the walks.
+// What is saved on the phone, beside the last choice and the look: the running timer, the finished workouts, the vibration switch, the sets, the walks.
 const load = (key, fallback) => { try { return JSON.parse(localStorage.getItem(key)) ?? fallback; } catch { return fallback; } };
 const save = (key, value) => localStorage.setItem(key, JSON.stringify(value));
 const results = load('results', []); // newest first: { id, level, at, seconds, rounds }
@@ -77,60 +227,96 @@ if (walk) walk = { steps: 0, since: 0, ...walk }; // a walk started before paces
 const sets = load('sets', []); // oldest first: { id of the exercise, at, reps }
 const dateText = at => new Date(at).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
 
-// ---------- dashboard: the three dropdowns ----------
-const options = (list, first) => (first ? `<option value="">${first}</option>` : '') +
-  list.map(item => `<option value="${item.id}">${item.name}</option>`).join('');
-pickExercise.innerHTML = options(EXERCISES.map(e => ({ id: e.id, name: e.clip ? e.name : e.name + ' (animation coming)' })), 'Choose…');
-pickWorkout.innerHTML = options(WORKOUTS, 'Choose…');
-pickLevel.innerHTML = options(LEVELS);
+// ---------- dashboard: which place is open, and what is chosen in it ----------
+const options = list => list.map(item => `<option value="${item.id}">${item.name}</option>`).join('');
+pickExercise.innerHTML = options(EXERCISES.map(e => ({ id: e.id, name: e.clip ? e.name : e.name + ' (animation coming)' })));
+pickWorkout.innerHTML = options(WORKOUTS);
 
-// First visit shows the first exercise. ?show=workout:cindy&level=mid, ?show=walk and ?still=0..1 exist for screenshots.
+// First visit shows the first exercise. ?show=workout:cindy&level=mid, ?show=walk, ?show=home and ?still=0..1 exist for screenshots.
 const params = new URLSearchParams(location.search), still = params.get('still');
-const [kind, id] = (params.get('show') ?? localStorage.getItem('show') ?? 'exercise:' + EXERCISES[0].id).split(':');
-(kind === 'workout' ? pickWorkout : pickExercise).value = id ?? '';
-let walkOpen = kind === 'walk';
-pickLevel.value = params.get('level') ?? localStorage.getItem('level') ?? LEVELS[0].id;
+const [kind, id] = (params.get('show') ?? localStorage.getItem('show') ?? 'exercise').split(':');
+let place = ['exercise', 'workout', 'walk', 'home'].includes(kind) ? kind : 'exercise'; // home exists only in the Tiles theme
+for (const [pick, mine] of [[pickExercise, 'exercise'], [pickWorkout, 'workout']]) {
+  pick.value = (kind === mine && id) || localStorage.getItem(mine);
+  if (!pick.value) pick.selectedIndex = 0; // nothing saved, or an id that no longer exists
+}
+let level = params.get('level') ?? localStorage.getItem('level');
+if (!LEVELS.some(l => l.id === level)) level = LEVELS[0].id;
+let panel = localStorage.getItem('panel') ?? 'steps'; // which of Steps, Why and Sets is open; '' when all are closed
 
-pickExercise.onchange = () => { pickWorkout.value = ''; choose(); };
-pickWorkout.onchange = () => { pickExercise.value = ''; choose(); };
-pickLevel.onchange = () => { localStorage.setItem('level', pickLevel.value); show(); };
-$('walk').onclick = () => { pickExercise.value = pickWorkout.value = ''; choose(true); };
-function choose(openWalk = false) {
-  walkOpen = openWalk;
-  localStorage.setItem('show', walkOpen ? 'walk' : pickWorkout.value ? 'workout:' + pickWorkout.value : 'exercise:' + pickExercise.value);
+function go(to) { // open a place and remember it
+  place = to;
+  localStorage.setItem('exercise', pickExercise.value);
+  localStorage.setItem('workout', pickWorkout.value);
+  localStorage.setItem('show', place === 'exercise' ? 'exercise:' + pickExercise.value : place === 'workout' ? 'workout:' + pickWorkout.value : place);
   show();
 }
+pickExercise.onchange = () => go('exercise');
+pickWorkout.onchange = () => go('workout');
 
 function show() {
+  if (place === 'home' && root.dataset.theme !== 'e') place = 'exercise';
+  if (timer) level = timer.level; // the level cannot change in the middle of a combo
   const exercise = EXERCISES.find(e => e.id === pickExercise.value), workout = WORKOUTS.find(w => w.id === pickWorkout.value);
-  if (timer) pickLevel.value = timer.level; // the level cannot change in the middle of a combo
-  pickLevel.disabled = !!timer;
-  stage.hidden = !exercise?.clip;
-  $('walk').setAttribute('aria-pressed', walkOpen);
-  if (exercise) {
-    info.innerHTML = exerciseInfo(exercise) + inProgress();
+  main.dataset.place = place;
+  for (const b of $('nav').children) b.setAttribute('aria-current', b.dataset.place === place ? 'page' : 'false');
+  $('back').hidden = place === 'home';
+  $('sel-exercise').hidden = place !== 'exercise';
+  $('sel-workout').hidden = place !== 'workout';
+  $('heading').hidden = place === 'exercise' || place === 'workout';
+  $('heading').textContent = place === 'walk' ? 'Walk timer' : 'Workout';
+  stage.hidden = !(place === 'exercise' && exercise.clip);
+  info.innerHTML = place === 'exercise' ? exerciseInfo(exercise) : place === 'workout' ? workoutInfo(workout) : place === 'walk' ? walkInfo() : homeInfo();
+  if (place === 'exercise') {
+    $('legend').innerHTML = [[exercise.main, 'hot'], [exercise.help, 'warm']].map(([zones, tone]) =>
+      Object.values(zones).map(name => `<span><i class="dot" style="background:var(--${tone})"></i>${name}</span>`).join('')).join('');
     if (exercise.clip) play(exercise);
     drawSets();
-  } else info.innerHTML = workout ? workoutInfo(workout) : walkOpen ? walkInfo() : '<p>Choose an exercise or a combo workout, or open the walk timer.</p>';
+    drawPanels();
+  }
   if ($('buzz')) $('buzz').checked = localStorage.getItem('buzz') !== 'off';
   drawTimer();
   drawWalk();
+  drawMini();
 }
 
 const names = zones => Object.values(zones).join(', ');
-const exerciseInfo = e => `<h1>${e.name}</h1>
-  ${e.clip ? '' : '<p class="m">The animation for this exercise is not built yet.</p>'}
-  <p class="m"><span class="dot" style="background:#e0392e"></span>Main: ${names(e.main)}</p>
-  <p class="m"><span class="dot" style="background:#e79a8f"></span>Helping: ${names(e.help)}</p>
-  <ol>${e.steps.map(s => `<li>${s}</li>`).join('')}</ol>
-  <p class="tip"><b>Why:</b> ${e.tip}</p>
-  <h2>Sets</h2>
-  <form class="row" id="addset">
-    <label class="m" for="reps">Reps</label>
-    <input id="reps" type="number" inputmode="numeric" min="1" max="999" required value="${sets.findLast(s => s.id === e.id)?.reps ?? ''}">
-    <button class="btn go">Add set</button>
-  </form>
-  <div id="setlist"></div>`;
+const tab = (id, name, extra = '') =>
+  `<button class="tab" type="button" data-panel="${id}" aria-controls="p-${id}">${name}${extra}${icon('chevron-down')}</button>`;
+const exerciseInfo = e => `${e.clip ? '' : `<p class="m">The animation for this exercise is not built yet.</p>
+  <p class="m">Main: ${names(e.main)}. Helping: ${names(e.help)}.</p>`}
+  <div id="panels">
+    ${tab('steps', 'Steps')}<div class="panel" id="p-steps"><ol>${e.steps.map(s => `<li>${s}</li>`).join('')}</ol></div>
+    ${tab('why', 'Why')}<div class="panel" id="p-why"><p class="tip">${e.tip}</p></div>
+    ${tab('sets', 'Sets', '<small id="setsum"></small>')}<div class="panel" id="p-sets">
+      <form class="step" id="addset">
+        <button class="pm" type="button" data-act="less" aria-label="One rep less">${icon('minus')}</button>
+        <input id="reps" type="number" inputmode="numeric" min="1" max="999" required aria-label="Reps" value="${sets.findLast(s => s.id === e.id)?.reps ?? 10}">
+        <button class="pm" type="button" data-act="more" aria-label="One rep more">${icon('plus')}</button>
+        <button class="btn go">Add set</button>
+      </form>
+      <div id="setlist"></div>
+    </div>
+  </div>`;
+function drawPanels() { // Steps, Why and Sets: one open at a time; tapping the open one closes it
+  for (const t of info.querySelectorAll('.tab')) {
+    t.setAttribute('aria-expanded', t.dataset.panel === panel);
+    $('p-' + t.dataset.panel).hidden = t.dataset.panel !== panel;
+  }
+}
+
+// The home screen of the Tiles theme: every exercise, every combo and the walk timer as a tile.
+const thumbs = {}; // a small picture of each exercise, taken from the 3D model when it has loaded
+const levelChips = () => `<div class="chips" role="group" aria-label="Level">${LEVELS.map(l =>
+  `<button type="button" data-level="${l.id}" aria-pressed="${l.id === level}"${timer ? ' disabled' : ''}>${l.name}</button>`).join('')}</div>`;
+const homeInfo = () => `${levelChips()}
+  <p class="lab">Exercises</p>
+  <div class="tiles">${EXERCISES.map(e => `<button class="tile" type="button" data-exercise="${e.id}">${
+    thumbs[e.id] ? `<img src="${thumbs[e.id]}" alt="">` : ''}<b>${e.name}</b></button>`).join('')}</div>
+  <p class="lab">Short on time</p>
+  <div class="cards">${WORKOUTS.map(w => `<button class="card" type="button" data-workout="${w.id}"><b>${w.name}</b><span>${
+    w.minutes ? plan(w).minutes + ' min' : 'for time'}</span></button>`).join('')}</div>
+  <button class="card wide" type="button" data-place="walk">${icon('footprints')}Walk timer<span>Open</span></button>`;
 
 // ---------- set tracker ----------
 const dayOf = at => new Date(at).toDateString(); // the day on the user's own calendar
@@ -151,12 +337,14 @@ function byDay(list) {
 function drawSets() {
   const days = byDay(sets.filter(s => s.id === pickExercise.value));
   const today = days[0]?.[0] === dayOf(Date.now()) ? days.shift()[1] : [];
-  const line = list => `${list.length} ${list.length === 1 ? 'set' : 'sets'} · ${list.map(s => s.reps).join(', ')} · ${list.reduce((n, s) => n + s.reps, 0)} reps`;
+  const total = list => list.reduce((n, s) => n + s.reps, 0);
+  const line = list => `${list.length} ${list.length === 1 ? 'set' : 'sets'} · ${list.map(s => s.reps).join(', ')} · ${total(list)} reps`;
+  $('setsum').textContent = today.length ? `${today.length} today · ${total(today)} reps` : '';
   $('setlist').innerHTML = (today.length
-    ? `<p>Today: <b>${line(today)}</b></p><button class="link" type="button" data-act="unset">Remove last set</button>`
+    ? `<p class="m">Today: <b>${line(today)}</b> <button class="link" type="button" data-act="unset">Remove last set</button></p>`
     : '<p class="m">No sets today yet.</p>') + `
-    <h2>Earlier days</h2>
-    ${days.slice(0, 30).map(([, list]) => `<p class="m">${dateText(list[0].at)} · ${line(list)}</p>`).join('') || '<p class="m">Nothing yet.</p>'}`;
+    <details><summary>Earlier days</summary>
+    ${days.slice(0, 30).map(([, list]) => `<p class="m">${dateText(list[0].at)} · ${line(list)}</p>`).join('') || '<p class="m">Nothing yet.</p>'}</details>`;
 }
 info.onsubmit = e => { // "Add set"
   e.preventDefault();
@@ -173,18 +361,18 @@ const TIMING = {
   'for-time': () => 'One round, as fast as you can:',
 };
 // A combo at one level: only its minutes and reps change.
-function plan(w, levelId = pickLevel.value) {
-  const level = LEVELS.find(l => l.id === levelId) ?? LEVELS[0];
-  const scale = n => Math.max(1, Math.round(n * level.scale));
-  return { level, minutes: w.minutes && scale(w.minutes), round: w.round.map(([id, reps]) => [id, scale(reps)]) };
+function plan(w, levelId = level) {
+  const l = LEVELS.find(x => x.id === levelId) ?? LEVELS[0];
+  const scale = n => Math.max(1, Math.round(n * l.scale));
+  return { level: l, minutes: w.minutes && scale(w.minutes), round: w.round.map(([id, reps]) => [id, scale(reps)]) };
 }
 function workoutInfo(w) {
   const p = plan(w);
-  return `<h1>${w.name}</h1>
-    <p class="m">${p.level.name} level</p>
-    <p>${TIMING[w.kind](p.minutes)}</p>
-    <ul>${p.round.map(([id, reps]) => `<li><button class="link" type="button" data-exercise="${id}">${reps} × ${EXERCISES.find(e => e.id === id).name}</button></li>`).join('')}</ul>
-    ${timer && timer.id !== w.id ? inProgress() : `
+  return `${levelChips()}
+    <p class="m">${TIMING[w.kind](p.minutes)}</p>
+    <div class="chips moves">${p.round.map(([id, reps]) =>
+      `<button type="button" data-exercise="${id}">${reps} × ${EXERCISES.find(e => e.id === id).name}</button>`).join('')}</div>
+    ${timer && timer.id !== w.id ? `<p class="tip">${WORKOUTS.find(x => x.id === timer.id).name} is in progress. Finish it before you start another.</p>` : `
     <p class="clock" id="clock" role="timer" aria-live="off"></p>
     <p class="m phase" id="phase"></p>
     <div class="row">
@@ -193,12 +381,10 @@ function workoutInfo(w) {
       <button class="btn" type="button" id="finish" data-act="finish">Finish</button>
     </div>
     <label class="m check"><input type="checkbox" id="buzz"> Vibrate at each new minute</label>`}
-    <h2>History</h2>
+    <details><summary>History</summary>
     ${results.filter(r => r.id === w.id).slice(0, 5).map(r => `<p class="m">${dateText(r.at)} · ${
-      LEVELS.find(l => l.id === r.level)?.name ?? r.level} · ${resultText(w, r)}</p>`).join('') || '<p class="m">No finished workouts yet.</p>'}`;
+      LEVELS.find(l => l.id === r.level)?.name ?? r.level} · ${resultText(w, r)}</p>`).join('') || '<p class="m">No finished workouts yet.</p>'}</details>`;
 }
-const inProgress = () => timer ? `<p class="tip" style="margin-top:12px">${WORKOUTS.find(w => w.id === timer.id).name} is in progress.
-  <button class="link" type="button" data-act="back">Back to the timer</button></p>` : '';
 
 // ---------- combo timer ----------
 // Time is always worked out from the clock time of the start, never by counting ticks,
@@ -224,11 +410,11 @@ for (const [args, clock] of [[['amrap', 10, 65.4, 0], '08:55'], [['emom', 15, 12
   [['for-time', undefined, 754, 0], '12:34'], [['amrap', 10, 9999, 0], '00:00']])
   console.assert(reading(...args).clock === clock, 'reading', args, 'should show', clock);
 
+const timerReading = w => reading(w.kind, plan(w, timer?.level).minutes, timer ? elapsed(timer) : 0, timer ? timer.rounds : 0);
+const set = (el, text) => { if (el.textContent !== text) el.textContent = text; };
 function drawTimer() {
   if (!$('clock')) return; // another screen is showing
-  const w = WORKOUTS.find(x => x.id === pickWorkout.value);
-  const r = reading(w.kind, plan(w).minutes, timer ? elapsed(timer) : 0, timer ? timer.rounds : 0);
-  const set = (el, text) => { if (el.textContent !== text) el.textContent = text; };
+  const r = timerReading(WORKOUTS.find(x => x.id === pickWorkout.value));
   set($('clock'), r.clock);
   set($('phase'), r.label);
   set($('start'), !timer ? 'Start' : timer.pausedAt ? 'Resume' : 'Pause');
@@ -246,8 +432,7 @@ const stepsAfter = (banked, since, seconds, rate) => Math.round(banked + (second
 console.assert(stepsAfter(1000, 600, 720, 150) === 1300, 'stepsAfter'); // self-check: 10 min walked, then 2 min jogged
 const walkSteps = () => walk ? stepsAfter(walk.steps, walk.since, elapsed(walk), pace().steps) : 0;
 const stepsText = steps => 'about ' + steps.toLocaleString() + ' steps';
-const walkInfo = () => `<h1>Walk timer</h1>
-  <p class="clock" id="walkclock" role="timer" aria-live="off"></p>
+const walkInfo = () => `<p class="clock" id="walkclock" role="timer" aria-live="off"></p>
   <p class="m phase" id="walksteps"></p>
   <div class="row">
     <button class="btn go" type="button" id="walkstart" data-act="walk"></button>
@@ -256,16 +441,23 @@ const walkInfo = () => `<h1>Walk timer</h1>
   <label class="field">Pace<select id="pace">${PACES.map(p =>
     `<option value="${p.id}"${p === pace() ? ' selected' : ''}>${p.name} · about ${p.steps} steps a minute</option>`).join('')}</select></label>
   <p class="m">The steps are an estimate from the time walked, not a count. Change the pace when you speed up or slow down.</p>
-  <h2>History</h2>
-  ${walks.slice(0, 10).map(w => `<p class="m">${dateText(w.at)} · ${clockText(w.seconds)} · ${stepsText(w.steps)}</p>`).join('') || '<p class="m">No walks yet.</p>'}` + inProgress();
+  <details><summary>History</summary>
+  ${walks.slice(0, 10).map(w => `<p class="m">${dateText(w.at)} · ${clockText(w.seconds)} · ${stepsText(w.steps)}</p>`).join('') || '<p class="m">No walks yet.</p>'}</details>`;
 function drawWalk() {
   if (!$('walkclock')) return; // another screen is showing
-  const seconds = walk ? Math.floor(elapsed(walk)) : 0;
-  const set = (el, text) => { if (el.textContent !== text) el.textContent = text; };
-  set($('walkclock'), clockText(seconds));
+  set($('walkclock'), clockText(walk ? Math.floor(elapsed(walk)) : 0));
   set($('walksteps'), stepsText(walkSteps()) + ' (estimated)');
   set($('walkstart'), !walk ? 'Start' : walk.pausedAt ? 'Resume' : 'Pause');
   $('walkstop').disabled = !walk;
+}
+
+// A bar that shows a running combo or walk while another screen is open, and leads back to it.
+let miniNow = '';
+function drawMini() {
+  const html = (timer && !(place === 'workout' && pickWorkout.value === timer.id)
+    ? `<button type="button" data-workout="${timer.id}">${icon('timer')}${WORKOUTS.find(w => w.id === timer.id).name}<b>${timerReading(WORKOUTS.find(w => w.id === timer.id)).clock}</b></button>` : '')
+    + (walk && place !== 'walk' ? `<button type="button" data-place="walk">${icon('footprints')}Walk<b>${clockText(Math.floor(elapsed(walk)))}</b></button>` : '');
+  if (html !== miniNow) mini.innerHTML = miniNow = html;
 }
 
 const buzz = pattern => { if (localStorage.getItem('buzz') !== 'off') navigator.vibrate?.(pattern); };
@@ -284,12 +476,13 @@ setInterval(() => {
   }
   drawTimer();
   drawWalk();
+  drawMini();
 }, 250);
 
 const ACTIONS = {
   start() { // Start, Pause and Resume are the same button
     const now = Date.now();
-    if (!timer) timer = { id: pickWorkout.value, level: pickLevel.value, start: now, paused: 0, pausedAt: null, minute: 0, rounds: 0 };
+    if (!timer) timer = { id: pickWorkout.value, level, start: now, paused: 0, pausedAt: null, minute: 0, rounds: 0 };
     else if (timer.pausedAt) { timer.paused += now - timer.pausedAt; timer.pausedAt = null; }
     else timer.pausedAt = now;
   },
@@ -299,7 +492,6 @@ const ACTIONS = {
     save('results', results);
     timer = null;
   },
-  back() { pickWorkout.value = timer.id; pickExercise.value = ''; choose(); },
   walk() { // Start, Pause and Resume of the walk are the same button
     const now = Date.now();
     if (!walk) walk = { start: now, paused: 0, pausedAt: null, steps: 0, since: 0 };
@@ -317,16 +509,27 @@ const ACTIONS = {
     save('sets', sets);
     drawSets();
   },
+  less() { $('reps').value = Math.max(1, (Number($('reps').value) || 1) - 1); },
+  more() { $('reps').value = Math.min(999, (Number($('reps').value) || 0) + 1); },
 };
-info.onclick = e => {
-  const b = e.target.closest('button');
-  if (b?.dataset.exercise) { pickExercise.value = b.dataset.exercise; pickWorkout.value = ''; choose(); }
-  if (!b?.dataset.act) return;
-  ACTIONS[b.dataset.act]();
+// Every button that carries a data- attribute is handled here: where it leads, or what it does.
+document.onclick = e => {
+  const d = e.target.closest('button')?.dataset;
+  if (!d) return;
+  if (d.exercise) pickExercise.value = d.exercise;
+  if (d.workout) pickWorkout.value = d.workout;
+  if (d.place || d.exercise || d.workout) return go(d.place ?? (d.exercise ? 'exercise' : 'workout'));
+  if (d.level) { level = d.level; localStorage.setItem('level', level); return show(); }
+  if (d.panel) { panel = panel === d.panel ? '' : d.panel; localStorage.setItem('panel', panel); return drawPanels(); }
+  if (d.theme || d.mode) return look(d.theme ?? root.dataset.theme, d.mode ?? root.className);
+  if (!d.act) return;
+  ACTIONS[d.act]();
   save('timer', timer);
   save('walk', walk);
-  if (['finish', 'stop'].includes(b.dataset.act)) show(); // the history gains a line, and after a combo the level unlocks
-  else { pickLevel.disabled = !!timer; drawTimer(); drawWalk(); }
+  if (['finish', 'stop'].includes(d.act)) return show(); // the history gains a line, and after a combo the level unlocks
+  for (const b of info.querySelectorAll('[data-level]')) b.disabled = !!timer;
+  drawTimer();
+  drawWalk();
 };
 info.onchange = e => {
   if (e.target.id === 'buzz') localStorage.setItem('buzz', e.target.checked ? 'on' : 'off');
@@ -336,6 +539,23 @@ info.onchange = e => {
     drawWalk();
   }
 };
+
+// ---------- the look: a layout (Tabs, Rows or Tiles) and its colours (light or dark) ----------
+function look(theme, mode) {
+  root.dataset.theme = theme;
+  root.className = mode;
+  localStorage.setItem('theme', theme);
+  localStorage.setItem('mode', mode);
+  drawLook();
+  show();
+}
+function drawLook() {
+  for (const b of $('lookdlg').querySelectorAll('[data-theme],[data-mode]'))
+    b.setAttribute('aria-pressed', (b.dataset.theme ?? b.dataset.mode) === (b.dataset.theme ? root.dataset.theme : root.className));
+}
+$('look').onclick = () => $('lookdlg').showModal();
+$('lookdlg').onclick = e => { if (e.target === $('lookdlg')) $('lookdlg').close(); }; // a tap outside the box closes it
+drawLook();
 
 // ---------- exercise viewer ----------
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
@@ -378,8 +598,8 @@ function paint(geometry, exercise) {
 }
 
 let model; // { body, props, mixer, clips }, set when the file has loaded
-function play(exercise) {
-  if (!model) return; // the loader below calls show() again when the model arrives
+function play(exercise, at = still ?? 0) { // `at` is where in the rep to begin, from 0 to 1
+  if (!model) return false; // the loader below calls show() again when the model arrives
   try {
     const clip = THREE.AnimationClip.findByName(model.clips, exercise.clip);
     if (!clip) throw new Error('The model has no clip "' + exercise.clip + '"');
@@ -389,15 +609,40 @@ function play(exercise) {
     controls.target.set(...exercise.camera.at);
     model.mixer.stopAllAction();
     model.mixer.clipAction(clip).play();
-    model.mixer.setTime(still === null ? 0 : still * clip.duration); // also shows the pose while paused
+    model.mixer.setTime(at * clip.duration); // also shows the pose while paused
     status.textContent = '';
-  } catch (e) { status.textContent = e.message; console.error(e); }
+    return true;
+  } catch (e) { status.textContent = e.message; console.error(e); return false; }
 }
 
 let playing = still === null && !matchMedia('(prefers-reduced-motion: reduce)').matches;
-const showPlaying = () => { button.textContent = playing ? 'Pause' : 'Play'; };
+const showPlaying = () => {
+  button.innerHTML = icon(playing ? 'pause' : 'play');
+  button.setAttribute('aria-label', playing ? 'Pause the animation' : 'Play the animation');
+};
 button.onclick = () => { playing = !playing; showPlaying(); };
 showPlaying();
+
+function fit() { // keep the picture as sharp and as wide as the space it is shown in
+  if (!canvas.clientWidth) return; // hidden while another screen is open
+  renderer.setSize(canvas.clientWidth, canvas.clientHeight, false);
+  camera.aspect = canvas.clientWidth / canvas.clientHeight;
+  camera.updateProjectionMatrix();
+}
+new ResizeObserver(fit).observe(canvas);
+
+function snap() { // take the small pictures for the home tiles, one per exercise, part of the way into the rep
+  renderer.setSize(312, 224, false);
+  camera.aspect = 312 / 224;
+  camera.updateProjectionMatrix();
+  for (const e of EXERCISES) {
+    if (!e.clip || !play(e, 0.3)) continue;
+    controls.update();
+    renderer.render(scene, camera);
+    thumbs[e.id] = canvas.toDataURL();
+  }
+  fit();
+}
 
 new GLTFLoader().load('assets/human.glb', gltf => {
   let body;
@@ -409,15 +654,9 @@ new GLTFLoader().load('assets/human.glb', gltf => {
   body.frustumCulled = false; // its bounds are from the standing pose only
   scene.add(gltf.scene);
   model = { body, props, mixer: new THREE.AnimationMixer(gltf.scene), clips: gltf.animations };
+  snap();
   show();
 }, undefined, e => { status.textContent = 'Could not load the model.'; console.error(e); });
-
-new ResizeObserver(() => {
-  if (!canvas.clientWidth) return; // hidden while a combo or an exercise without animation is shown
-  renderer.setSize(canvas.clientWidth, canvas.clientHeight, false);
-  camera.aspect = canvas.clientWidth / canvas.clientHeight;
-  camera.updateProjectionMatrix();
-}).observe(canvas);
 
 let last = performance.now();
 renderer.setAnimationLoop(now => {

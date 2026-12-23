@@ -15,10 +15,10 @@ Built so far: everything under "What the user sees", in `index.html`. Waiting fo
 - The plan is scaled to the level chosen on the [dashboard](dashboard.md): minutes and reps only.
 - A vibration at each new minute, with a switch to turn it off.
 - Start, Pause and Finish buttons. Start, Pause and Resume are one button.
-- One combo at a time: while one is in progress the level is locked, and other screens show a "Back to the timer" link.
+- One combo at a time: while one is in progress the level is locked, and other screens show a bar at the bottom with its name and clock that leads back to it.
 - When the time of a countdown runs out the clock stops at 00:00 and waits for Finish.
 - Tapping a movement opens it in the [exercise viewer](exercise-viewer.md).
-- On Finish, the result (rounds or time) is saved with the date and shown in a short history.
+- On Finish, the result (rounds or time) is saved with the date and shown in a short history, folded under "History" until tapped.
 
 ## Data it uses
 - [workouts.js](../data/workouts.js) for the plans.

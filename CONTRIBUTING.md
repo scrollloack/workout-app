@@ -11,7 +11,7 @@ To run the app on your computer, follow "Installation" in the [README](README.md
 
 ## The rules of this project
 
-1. **No build step and no new dependencies.** The app is plain HTML, CSS and JavaScript that a browser runs as it is. `vendor/` holds the only library, three.js; do not edit it.
+1. **No build step and no new dependencies.** The app is plain HTML, CSS and JavaScript that a browser runs as it is. `vendor/` holds the only libraries, copied in as files: three.js, Lucide icons, Radix Colors and Open Props. Do not edit them, and ask before adding another.
 2. **No server and no tracking.** Whatever a user logs is saved on their own phone and is sent nowhere.
 3. **One home per fact.** Exercise and workout facts live in `data/` only. Do not type an exercise name, a rep count or a muscle name into the page or into a spec.
 4. **Generated files are never edited by hand**: `assets/human.glb`, `features/_index.md` and `data/check.md`. Change what builds them and build again.

@@ -6,14 +6,14 @@ status: building
 
 A web app cannot count real steps while the phone is locked, so this estimates them.
 
-Built so far: everything under "What the user sees", in `index.html`, opened by the "Walk timer" button on the [dashboard](dashboard.md). Waiting for the owner to try it on a phone.
+Built so far: everything under "What the user sees", in `index.html`, opened from "Walk" on the [dashboard](dashboard.md). Waiting for the owner to try it on a phone.
 
 ## What the user sees
 - Start, Pause and Stop buttons, and the time walked. Start, Pause and Resume are one button.
 - Estimated steps = minutes walked x the steps per minute of the chosen pace, labelled "estimated".
 - A "Pace" dropdown in plain words (Stroll, Walk, Brisk walk, Jog, Run), on Walk for a new user. Nobody has to know their steps per minute.
 - Changing the pace in the middle of a walk changes only the steps still to come.
-- On Stop, the walk is saved with the date, the time and the estimate of that moment, and shown in a short history (the last 10 walks).
+- On Stop, the walk is saved with the date, the time and the estimate of that moment, and shown in a short history (the last 10 walks), folded under "History" until tapped.
 - A walk and a combo workout can run at the same time; each keeps its own clock.
 
 ## Data it uses

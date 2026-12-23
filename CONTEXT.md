@@ -12,6 +12,7 @@ The flow in one line: the dashboard picks an exercise or a combo workout from `d
 | 4 | Set tracker | log sets and reps | [set-tracker](features/set-tracker.md) |
 | 5 | Walk timer | time a walk, estimate steps | [walk-timer](features/walk-timer.md) |
 | 6 | Install and offline | home-screen install, GitHub Pages | [install-offline](features/install-offline.md) |
+| 7 | Themes | three layouts, light and dark | [themes](features/themes.md) |
 
 Each part's status is the `status:` line in its own spec. [features/_index.md](features/_index.md) lists them all and is generated, never hand-edited.
 

@@ -7,9 +7,9 @@ status: building
 Built so far: everything under "What the user sees", in `index.html`. Waiting for the owner to try it on a phone.
 
 ## What the user sees
-- Under the [exercise viewer](exercise-viewer.md): a number field for reps and an "Add set" button.
+- In the "Sets" section of the [exercise viewer](exercise-viewer.md): the reps with a minus and a plus button, and an "Add set" button. The number can also be typed.
 - Today's sets for this exercise, with their total, and a way to remove the last one.
-- A history of earlier days for this exercise, newest first, up to 30 days.
+- A history of earlier days for this exercise, newest first, up to 30 days. It is folded under "Earlier days" until tapped.
 - The reps field starts at the reps of the last set, so repeating a set is one tap.
 
 ## Data it uses

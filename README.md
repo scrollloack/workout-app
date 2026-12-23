@@ -4,13 +4,14 @@ A workout app for the phone that shows you *how* to do each exercise, not only w
 
 Every exercise plays as a 3D animation you can rotate, with the working muscles in red, three short steps, and one biomechanics tip that explains why the position matters. It is made for beginner, mid and advanced users, and for days when time is short.
 
-It is a plain web page: HTML, CSS and JavaScript with [three.js](https://threejs.org). There is no server, no account and no tracking. Everything you log stays on your own phone.
+It is a plain web page: HTML, CSS and JavaScript with [three.js](https://threejs.org) for the 3D figure. There is no server, no account and no tracking. Everything you log stays on your own phone.
 
 ## Features
 
 | Part | What it does | State |
 |---|---|---|
-| Dashboard | Pick an exercise, a combo workout and your level | works |
+| Dashboard | Pick an exercise, a combo workout, the walk timer and your level | works |
+| Themes | Three layouts (Tabs, Rows, Tiles), each in light and dark, on a screen that does not scroll | works, not yet tried on a phone |
 | Exercise viewer | 3D animation, main and helping muscles, steps, "Why" tip | works: air squat, push-up, pull-up, sit-up |
 | Combo workouts | Cindy, Chelsea and Angie with the right timer, scaled to your level, results kept in a history | works, not yet tried on a phone |
 | Set tracker | Log sets and reps for each exercise, with a history by day | works, not yet tried on a phone |
@@ -68,11 +69,12 @@ Installing to the home screen and offline use are not built yet. Until then, the
 
 ## How to use it
 
-- **Exercise**: choose one from the first dropdown. Drag the figure to rotate it, pinch or scroll to zoom, and use Play / Pause.
-- **Sets**: under an exercise, type your reps and tap "Add set". Today's sets and their total show at once; earlier days are listed below.
-- **Combo workout**: choose one from the second dropdown and set your level. Tap Start. Tap "+1 round" after each round of Cindy, and Finish at the end. The result is added to the history under the timer.
-- **Walk timer**: tap the "Walk timer" button, then Start. Stop saves the walk. Pick your pace (Stroll, Walk, Brisk walk, Jog or Run) and change it when you speed up or slow down. The steps are an estimate from the time and the pace, not a real count.
-- Tap a movement in a combo to see its animation. "Back to the timer" returns to the running clock.
+- **Look**: the palette button at the top right changes the layout (Tabs, Rows or Tiles) and the colours (Light or Dark). The app starts in Tabs and Light.
+- **Exercise**: open Exercises and tap the exercise name at the top to choose another. Drag the figure to rotate it, pinch or scroll to zoom, and use the Play / Pause button on the picture. "Steps" and "Why" are under the figure.
+- **Sets**: open "Sets" under an exercise, set your reps with the minus and plus buttons and tap "Add set". Today's sets and their total show at once; earlier days are folded under "Earlier days".
+- **Combo workout**: open Combos, tap the combo name at the top to choose another, and set your level. Tap Start. Tap "+1 round" after each round of Cindy, and Finish at the end. The result is added to "History" under the timer.
+- **Walk timer**: open Walk, then tap Start. Stop saves the walk. Pick your pace (Stroll, Walk, Brisk walk, Jog or Run) and change it when you speed up or slow down. The steps are an estimate from the time and the pace, not a real count.
+- Tap a movement in a combo to see its animation. A bar at the bottom shows the running clock; tap it to go back.
 - The timer keeps correct time while the screen is locked.
 
 ### Your data
@@ -86,7 +88,7 @@ index.html      the app page
 data/           the exercises and combo workouts the app lists
 assets/         human.glb, the 3D body with its animations (generated)
 tools/          the Blender script that builds human.glb
-vendor/three/   three.js, copied in so there is no build step
+vendor/         the libraries, copied in so there is no build step
 features/       one short spec per part of the app, each with its status
 _templates/     the blank spec
 _tools/         checks on this workspace; not part of the app
@@ -132,6 +134,9 @@ Issues and pull requests are welcome. [CONTRIBUTING.md](CONTRIBUTING.md) has the
 The app's own code and data are under the [MIT licence](LICENSE).
 
 - `vendor/three/` is [three.js](https://threejs.org), MIT licence; see [vendor/three/LICENSE](vendor/three/LICENSE).
+- `vendor/lucide/` holds icons from [Lucide](https://lucide.dev), ISC licence; see [vendor/lucide/LICENSE](vendor/lucide/LICENSE).
+- `vendor/radix-colors/` is [Radix Colors](https://www.radix-ui.com/colors), MIT licence; see [vendor/radix-colors/LICENSE](vendor/radix-colors/LICENSE).
+- `vendor/open-props/` is [Open Props](https://open-props.style), MIT licence; see [vendor/open-props/LICENSE](vendor/open-props/LICENSE).
 - The body in `assets/human.glb` is generated with [MPFB](https://static.makehumancommunity.org/mpfb.html) (MakeHuman), whose human assets are released as CC0. The poses and muscle zones are made by this project's own script.
 
 ## Disclaimer
