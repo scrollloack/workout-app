@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Workout prototype</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;font:16px/1.45 system-ui,"Segoe UI",Roboto,sans-serif;background:#f1f1ef;color:#1d1f22}
+  main{max-width:560px;margin:0 auto;padding:12px}
+  #stage{position:relative;aspect-ratio:4/5;max-height:72vh;width:100%;border-radius:14px;overflow:hidden;background:radial-gradient(circle at 50% 40%,#f6f6f4,#d9d9d5)}
+  canvas{display:block;width:100%;height:100%;touch-action:none;cursor:grab}
+  #status{position:absolute;inset:0;margin:0;display:grid;place-items:center;color:#5c6066;pointer-events:none}
+  #play{position:absolute;right:10px;bottom:10px;min-width:72px;min-height:44px;font:inherit;border:1px solid #c4c4bf;border-radius:10px;background:#fff;color:inherit;cursor:pointer}
+  h1{font-size:22px;margin:14px 0 6px}
+  .m{margin:0 0 2px;font-size:14px;color:#5c6066}
+  .dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px}
+  ol{margin:10px 0;padding-left:22px}
+  .tip{margin:0;padding:10px 12px;border-radius:10px;background:#e7e7e3;font-size:15px}
+</style>
+<script type="importmap">{"imports":{"three":"./vendor/three/build/three.module.js","three/addons/":"./vendor/three/examples/jsm/"}}</script>
+</head>
+<body>
+<main>
+  <div id="stage">
+    <canvas id="view"></canvas>
+    <p id="status" role="status">Loading model…</p>
+    <button id="play" type="button">Pause</button>
+  </div>
+  <div id="info"></div>
+</main>
+
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+// One exercise for now. "main" and "help" name the muscle zones stored in the model (see tools/build_model.py).
+const EXERCISE = {
+  name: 'Air squat', clip: 'squat',
+  main: { quads: 'Quads', glutes: 'Glutes' },
+  help: { hams: 'Hamstrings', lowback: 'Lower back' },
+  steps: ['Stand with feet shoulder-width apart, toes slightly out.',
+    'Send the hips back and down until they are below the knees.',
+    'Push through the whole foot to stand tall.'],
+  tip: 'Keep your weight over the middle of the foot. Balanced there, hips and knees share the load. Knees may pass the toes as long as the heels stay down.',
+};
+const SKIN = new THREE.Color(0xb4b6b9), HOT = new THREE.Color(0xe0392e), WARM = new THREE.Color(0xe79a8f);
+
+const names = zones => Object.values(zones).join(', ');
+document.getElementById('info').innerHTML = `<h1>${EXERCISE.name}</h1>
+  <p class="m"><span class="dot" style="background:#e0392e"></span>Main: ${names(EXERCISE.main)}</p>
+  <p class="m"><span class="dot" style="background:#e79a8f"></span>Helping: ${names(EXERCISE.help)}</p>
+  <ol>${EXERCISE.steps.map(s => `<li>${s}</li>`).join('')}</ol>
+  <p class="tip"><b>Why:</b> ${EXERCISE.tip}</p>`;
+
+const canvas = document.getElementById('view'), status = document.getElementById('status'), button = document.getElementById('play');
+canvas.setAttribute('aria-label', EXERCISE.name + ', 3D animation. Drag to rotate.');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(35, 1, 0.1, 50);
+camera.position.set(1.9, 1.15, 3.0);
+const controls = new OrbitControls(camera, canvas);
+controls.target.set(0, 0.8, 0);
+Object.assign(controls, { enableDamping: true, enablePan: false, minDistance: 2, maxDistance: 7, maxPolarAngle: Math.PI / 2 });
+
+scene.add(new THREE.HemisphereLight(0xffffff, 0x8f8f8a, 1.5));
+const sun = new THREE.DirectionalLight(0xffffff, 2.4);
+sun.position.set(2.5, 5, 3);
+sun.castShadow = true;
+sun.shadow.mapSize.set(1024, 1024);
+Object.assign(sun.shadow.camera, { left: -1.6, right: 1.6, top: 2.2, bottom: -1, near: 0.5, far: 12 });
+scene.add(sun);
+const floor = new THREE.Mesh(new THREE.CircleGeometry(4, 48), new THREE.ShadowMaterial({ opacity: 0.22 }));
+floor.rotation.x = -Math.PI / 2;
+floor.receiveShadow = true;
+scene.add(floor);
+
+// Colour every point of the body: grey skin, light red on helping muscles, red on main muscles.
+function paint(geometry) {
+  const zone = name => {
+    const a = geometry.attributes['_' + name];
+    if (!a) throw new Error('The model has no muscle zone "' + name + '"');
+    return a;
+  };
+  const help = Object.keys(EXERCISE.help).map(zone), main = Object.keys(EXERCISE.main).map(zone);
+  const count = geometry.attributes.position.count, colors = new Float32Array(count * 3), c = new THREE.Color();
+  for (let i = 0; i < count; i++) {
+    c.copy(SKIN);
+    for (const a of help) c.lerp(WARM, a.getX(i));
+    for (const a of main) c.lerp(HOT, a.getX(i));
+    c.toArray(colors, i * 3);
+  }
+  geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+}
+
+// ?still=0..1 freezes the rep at one point (used for screenshots).
+const still = new URLSearchParams(location.search).get('still');
+let mixer, playing = still === null && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+const showPlaying = () => { button.textContent = playing ? 'Pause' : 'Play'; };
+button.onclick = () => { playing = !playing; showPlaying(); };
+showPlaying();
+
+new GLTFLoader().load('assets/human.glb', gltf => {
+  try {
+    let body;
+    gltf.scene.traverse(o => { if (o.isSkinnedMesh) body = o; });
+    paint(body.geometry);
+    body.material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7 });
+    body.castShadow = true;
+    body.frustumCulled = false; // its bounds are from the standing pose only
+    scene.add(gltf.scene);
+    const clip = THREE.AnimationClip.findByName(gltf.animations, EXERCISE.clip);
+    if (!clip) throw new Error('The model has no clip "' + EXERCISE.clip + '"');
+    mixer = new THREE.AnimationMixer(gltf.scene);
+    mixer.clipAction(clip).play();
+    if (still !== null) mixer.setTime(still * clip.duration);
+    status.remove();
+  } catch (e) { status.textContent = e.message; console.error(e); }
+}, undefined, e => { status.textContent = 'Could not load the model.'; console.error(e); });
+
+new ResizeObserver(() => {
+  renderer.setSize(canvas.clientWidth, canvas.clientHeight, false);
+  camera.aspect = canvas.clientWidth / canvas.clientHeight;
+  camera.updateProjectionMatrix();
+}).observe(canvas);
+
+let last = performance.now();
+renderer.setAnimationLoop(now => {
+  const dt = Math.min(0.1, (now - last) / 1000);
+  last = now;
+  if (playing && mixer) mixer.update(dt);
+  controls.update();
+  renderer.render(scene, camera);
+});
+</script>
+</body>
+</html>
