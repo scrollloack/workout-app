@@ -10,7 +10,7 @@ import json
 import os
 import subprocess
 import sys
-from math import cos, pi, radians, sqrt
+from math import atan2, cos, pi, radians, sqrt
 
 import bmesh
 import bpy
@@ -26,6 +26,7 @@ PREVIEW = os.path.abspath(ARGS[0]) if ARGS else None
 ONLY = ARGS[1] if len(ARGS) > 1 else None
 FPS = 30
 SIDES = (('l', 1), ('r', -1))
+FOREARM_SHARE = 0.7  # the part of a hand's turn that the forearm takes; the wrist takes the rest
 
 # Which muscle zones each exercise shows is decided in data/exercises.js, the one home of that fact.
 dump = "import('./data/exercises.js').then(m => console.log(JSON.stringify(m.EXERCISES)))"
@@ -58,9 +59,11 @@ scene.render.fps = FPS
 
 macro = TargetService.get_default_macro_info_dict()
 macro.update(gender=1.0, muscle=0.85, weight=0.45)
-body = HumanService.create_human(detailed_helpers=False, feet_on_ground=False, macro_detail_dict=macro)
+# detailed_helpers marks the body's joints. Without them the skeleton takes the joint places of a stock body,
+# and the arm bones end up centimetres outside this body's arms.
+body = HumanService.create_human(detailed_helpers=True, feet_on_ground=False, macro_detail_dict=macro)
+TargetService.bake_targets(body)  # first give the body its final shape, so the skeleton is fitted to that shape
 rig = HumanService.add_builtin_rig(body, 'game_engine')
-TargetService.bake_targets(body)
 ExportService.bake_modifiers_remove_helpers(body, bake_masks=True, remove_helpers=True)
 body.name, rig.name = 'Body', 'Rig'
 assert body.matrix_local == Matrix.Identity(4), 'body must sit at the rig origin'
@@ -71,6 +74,15 @@ pb, bones = rig.pose.bones, rig.data.bones
 for b in pb:
     b.rotation_mode = 'QUATERNION'
 body.hide_viewport = True  # skip re-skinning the mesh on every pose step
+# Self-check: a bone runs through the middle of the skin it moves. It does not when the skeleton was fitted
+# to another body, and then hands miss the floor, the bar and the head by centimetres.
+for name in ('lowerarm_l', 'middle_03_l', 'calf_l'):
+    group = body.vertex_groups[name].index
+    skin = [v.co for v in mesh.vertices if any(g.group == group and g.weight > 0.5 for g in v.groups)]
+    axis = (bones[name].tail_local - bones[name].head_local).normalized()
+    off = sum(skin, Vector()) / len(skin) - bones[name].head_local
+    off -= off.dot(axis) * axis
+    assert off.length < 0.025, '%s lies %.3f m from the middle of its skin' % (name, off.length)
 
 
 # ---------- posing tools (all in the rig's own space: -y is forward, z is up) ----------
@@ -99,21 +111,27 @@ def move(name, delta):
     pb[name].matrix = Matrix.Translation(Vector(delta)) @ pb[name].matrix
 
 
-def turn(name, rotation):  # rotate a bone around its own joint
+def turn(name, rotation, about=None):  # rotate a bone around its own joint, or around another point
     b = pb[name]
-    joint = Matrix.Translation(b.matrix.to_translation())
+    joint = Matrix.Translation(b.matrix.to_translation() if about is None else about)
     b.matrix = joint @ rotation @ joint.inverted() @ b.matrix
 
 
 def lean(name, degrees):  # + bends the body forward, - bends it back, whichever way the body lies
+    # The Root bone lies on the floor, but the whole body turns around its hips, where the rig's origin is.
+    about = carried('Root', (0, 0, 0)) if name == 'Root' else None
     bpy.context.view_layer.update()
-    turn(name, Matrix.Rotation(radians(degrees), 4, 'X'))
+    turn(name, Matrix.Rotation(radians(degrees), 4, 'X'), about)
 
 
 def aim(name, direction):  # point a bone along a direction
     bpy.context.view_layer.update()
     now = pb[name].matrix.to_quaternion() @ Vector((0, 1, 0))
     turn(name, now.rotation_difference(Vector(direction).normalized()).to_matrix().to_4x4())
+
+
+def rest_way(name):  # which way a bone points on the resting body
+    return (bones[name].tail_local - bones[name].head_local).normalized()
 
 
 def level(name):  # give a bone back its resting direction and roll, at the place it is now
@@ -139,6 +157,12 @@ def reach(side, upper, lower, target, pole):
     pole = (pole - pole.dot(u) * u).normalized()
     joint = start + u * along + pole * sqrt(max(0.0, a * a - along * along))
     aim(upper, joint - start)
+    # An arm is bent at rest, which shows the way its elbow folds. Roll the upper bone until that fold
+    # lies in the plane of the bend, or the elbow bends sideways through its own skin.
+    fold = rest_way(upper).cross(rest_way(lower))
+    if fold.length > 0.2:
+        axis, now, wanted = (joint - start).normalized(), carried_way(upper, fold), pole.cross(u)
+        turn(upper, Matrix.Rotation(atan2(axis.dot(now.cross(wanted)), now.dot(wanted)), 4, axis))
     aim(lower, start + u * d - joint)
 
 
@@ -170,17 +194,48 @@ def hand_frame(side):  # which way the fingers point and which way the back of t
     return fingers, back
 
 
-def hold(side, fingers, back, curl=0):
+def hold(side, fingers, back, curl=0, together=0.0, thumb=None):
     """Turn a hand so its fingers point along `fingers` and its back faces `back`.
-    curl closes each finger joint by that many degrees."""
-    turn('hand_' + side, (basis(fingers, back) @ basis(*hand_frame(side)).inverted()).to_4x4())
-    if curl:
-        back_now = hand_frame(side)[1]
-        for finger in ('index', 'middle', 'ring', 'pinky'):
-            hinge = back_now.cross(pb[finger + '_01_' + side].matrix.to_quaternion() @ Vector((0, 1, 0)))
-            for joint in ('01', '02', '03'):
-                bpy.context.view_layer.update()
-                turn('%s_%s_%s' % (finger, joint, side), Matrix.Rotation(radians(curl), 4, hinge))
+    curl closes each finger joint by that many degrees: 0 is a flat hand, below 0 bends the fingers back.
+    together draws the fingers side by side: 0 is spread as at rest, 1 is parallel.
+    thumb gives a direction to each of its three bones, as (along the fingers, toward the palm, away from the little finger)."""
+    hand, fore = 'hand_' + side, 'lowerarm_' + side
+    turn(hand, (basis(fingers, back) @ basis(*hand_frame(side)).inverted()).to_4x4())
+    # A real forearm turns with the hand. Give it most of the turn, or the wrist is wrung like a cloth.
+    bpy.context.view_layer.update()
+    wanted = pb[hand].matrix.copy()
+    axis = pb[fore].matrix.to_quaternion() @ Vector((0, 1, 0))
+    relaxed = pb[fore].matrix @ bones[fore].matrix_local.inverted() @ bones[hand].matrix_local  # the hand on a resting wrist
+    q = (wanted.to_3x3() @ relaxed.to_3x3().inverted()).to_quaternion()
+    angle = 2 * atan2(Vector((q.x, q.y, q.z)).dot(axis), q.w)  # how far the hand is turned around the forearm
+    angle -= 2 * pi * round(angle / (2 * pi))
+    turn(fore, Matrix.Rotation(FOREARM_SHARE * angle, 4, axis))
+    bpy.context.view_layer.update()
+    pb[hand].matrix = wanted
+
+    f, b = hand_frame(side)
+    f = f.normalized()
+    b = (b - b.dot(f) * f).normalized()
+    for finger in ('index', 'middle', 'ring', 'pinky'):
+        way = pb[finger + '_01_' + side].matrix.to_quaternion() @ Vector((0, 1, 0))
+        way = (way - way.dot(b) * b).normalized().lerp(f, together).normalized()  # flat in the plane of the palm
+        hinge = b.cross(way)
+        for i, joint in enumerate(('01', '02', '03')):
+            aim('%s_%s_%s' % (finger, joint, side), Matrix.Rotation(radians(curl * (i + 1)), 3, hinge) @ way)
+    if thumb:
+        out = place('index_01_' + side) - place('pinky_01_' + side)
+        out = (out - out.dot(f) * f - out.dot(b) * b).normalized()
+        for joint, (along, palm, away) in zip(('01', '02', '03'), thumb):
+            aim('thumb_%s_%s' % (joint, side), f * along - b * palm + out * away)
+
+
+BESIDE = ((0.8, 0.05, 0.6), (0.9, 0.05, 0.45), (0.95, 0.05, 0.3))  # a thumb lying next to the first finger
+HAND = (bones['middle_01_l'].head_local - bones['hand_l'].head_local).length + sum(
+    bones['middle_0%d_l' % i].length for i in (1, 2, 3))  # from the wrist to the tip of the middle finger
+
+
+# How far the side of the head is from the middle, behind the ear, on the resting body.
+TEMPLE = max(v.co.x for v in mesh.vertices if abs(v.co.y - 0.04) < 0.015 and abs(v.co.z - 0.84) < 0.015)
 
 
 def ease(t):  # smooth start and stop between 0 and 1
@@ -246,9 +301,9 @@ def pushup(depth):  # 0 = arms straight, 1 = chest near the floor
     for side, s in SIDES:
         if ('push-up', side) not in fixed:  # hands go under the shoulders and stay there
             shoulder = place('upperarm_' + side)
-            fixed['push-up', side] = Vector((shoulder.x + 0.03 * s, shoulder.y, FLOOR + 0.035))
+            fixed['push-up', side] = Vector((shoulder.x + 0.03 * s, shoulder.y, FLOOR + 0.045))
         reach(side, 'upperarm', 'lowerarm', fixed['push-up', side], (0.7 * s, 1, 0.3))  # elbows back, about 45 degrees out
-        hold(side, fingers=(0, -1, 0), back=(0, 0, 1))
+        hold(side, fingers=(0, -1, -0.18), back=(0.08 * s, 0, 1), curl=-3, together=0.5, thumb=BESIDE)  # palm and fingers flat on the floor
 
 
 def situp(depth):  # 0 = lying on the back, 1 = sitting up
@@ -261,9 +316,11 @@ def situp(depth):  # 0 = lying on the back, 1 = sitting up
     lean('neck_01', -6 + 20 * depth)
     for side, s in SIDES:
         plant(side, ankle=(0.12 * s, -0.71, FLOOR + 0.07), pole=(0.1 * s, 0, 1))  # knees up, feet flat
-        # Fingertips at the temples, elbows wide.
-        reach(side, 'upperarm', 'lowerarm', carried('head', (0.088 * s, -0.03, 0.70)), carried_way('spine_03', (s, -0.5, 0)))
-        hold(side, fingers=carried_way('head', (-0.12 * s, 0.2, 1)), back=carried_way('head', (s, 0, 0)), curl=15)
+        # Fingertips rest on the head behind the ear, the hand in line with the forearm, elbows wide.
+        way = Vector((-0.85 * s, 0.1, 0.5)).normalized()
+        wrist = Vector(((TEMPLE + 0.004) * s, 0.04, 0.84)) - way * HAND
+        reach(side, 'upperarm', 'lowerarm', carried('head', wrist), carried_way('spine_03', (s, -0.4, 0.4)))
+        hold(side, fingers=carried_way('head', way), back=carried_way('head', (0.5 * s, 1, 0)), curl=8, together=0.7, thumb=BESIDE)
 
 
 def pullup(depth):  # 0 = hanging, 1 = chin over the bar
@@ -278,15 +335,19 @@ def pullup(depth):  # 0 = hanging, 1 = chin over the bar
         if ('pull-up', side) not in fixed:  # hands stay on the bar, just outside the shoulders
             fixed['pull-up', side] = place('upperarm_' + side) + Vector((0.09 * s, -0.02, 1)).normalized() * 0.47
         reach(side, 'upperarm', 'lowerarm', fixed['pull-up', side], (s, -0.3, -0.15))
-        hold(side, fingers=(0, 0, 1), back=(0, 1, 0), curl=60)
+        hold(side, fingers=(0, 0, 1), back=(0, 1, 0), curl=75, together=0.8, thumb=((0.6, 0.6, 0.5), (0.6, 0.75, 0.3), (1, -0.1, 0)))  # a fist around the bar, the thumb beside the first finger
 
 
 # id: (pose function, check pictures as (frame, camera place, point it looks at), in metres above the floor)
+# A bone name in place of the point makes a close-up: the camera place is then counted from that bone.
 BUILD = {
     'air-squat': (squat, [(31, (2.4, -3.0, 1.0), (0, 0, 0.75)), (31, (4.0, 0.0, 0.9), (0, 0, 0.75))]),
-    'push-up': (pushup, [(1, (2.6, -1.6, 0.7), (0, -0.1, 0.3)), (31, (2.6, -1.6, 0.5), (0, -0.1, 0.2)), (31, (0.9, -2.9, 0.9), (0, 0, 0.15))]),
-    'sit-up': (situp, [(1, (2.7, -1.2, 0.9), (0, 0, 0.25)), (31, (2.7, -1.2, 0.9), (0, 0, 0.4)), (31, (0.5, -2.8, 1.0), (0, 0, 0.5))]),
-    'pull-up': (pullup, [(1, (1.4, -3.7, 1.3), (0, 0, 1.2)), (31, (1.4, -3.7, 1.3), (0, 0, 1.2)), (31, (3.4, -0.9, 1.7), (0, 0, 1.6))]),
+    'push-up': (pushup, [(1, (2.6, -1.6, 0.7), (0, -0.1, 0.3)), (31, (2.6, -1.6, 0.5), (0, -0.1, 0.2)), (31, (0.9, -2.9, 0.9), (0, 0, 0.15)),
+                         (1, (0.45, -0.25, 0.3), 'hand_l'), (31, (0.5, -0.1, 0.03), 'hand_l')]),
+    'sit-up': (situp, [(1, (2.7, -1.2, 0.9), (0, 0, 0.25)), (31, (2.7, -1.2, 0.9), (0, 0, 0.4)), (31, (0.5, -2.8, 1.0), (0, 0, 0.5)),
+                       (31, (0.5, -0.3, 0.15), 'hand_l'), (31, (0.25, 0.5, 0.2), 'hand_l')]),
+    'pull-up': (pullup, [(1, (1.4, -3.7, 1.3), (0, 0, 1.2)), (31, (1.4, -3.7, 1.3), (0, 0, 1.2)), (31, (3.4, -0.9, 1.7), (0, 0, 1.6)),
+                         (1, (0.15, -0.55, -0.1), 'hand_l'), (1, (0.3, 0.45, 0.2), 'hand_l')]),
 }
 for name, (pose, views) in BUILD.items():
     if ONLY in (None, name):
@@ -315,8 +376,15 @@ for muscle, (colour, bone, along, offset, half, radius) in MUSCLES.items():
 # ---------- the pull-up bar ----------
 bar = None
 if ('pull-up', 'l') in fixed:
-    grip = fixed['pull-up', 'l']
-    y, z = grip.y - 0.03, grip.z + 0.085  # the bar lies in the palm, above the wrist
+    # The bar runs through the middle of the fist: the centre of the circle through three joints of a finger.
+    pullup(0)
+    (ay, az), (by, bz), (cy, cz) = (place('middle_0%d_l' % i).yz for i in (1, 2, 3))
+    d = 2 * (ay * (bz - cz) + by * (cz - az) + cy * (az - bz))
+    a2, b2, c2 = ay * ay + az * az, by * by + bz * bz, cy * cy + cz * cz
+    y = (a2 * (bz - cz) + b2 * (cz - az) + c2 * (az - bz)) / d
+    z = (a2 * (cy - by) + b2 * (ay - cy) + c2 * (by - ay)) / d
+    room = ((ay - y) ** 2 + (az - z) ** 2) ** 0.5 - 0.016  # from the bar's surface to the middle of a finger
+    assert 0.006 < room < 0.016, 'the fist does not fit the bar: %.3f m between the bar and the finger bones' % room
     bm = bmesh.new()
     for a, b, radius in (((-0.7, y, z), (0.7, y, z), 0.016), ((-0.7, y, FLOOR), (-0.7, y, z), 0.03), ((0.7, y, FLOOR), (0.7, y, z), 0.03)):
         a, b = Vector(a), Vector(b)
@@ -382,6 +450,9 @@ if PREVIEW:
             part = max((g.weight, body.vertex_groups[g.group].name) for g in v.groups if body.vertex_groups[g.group].name in bones)[1]
             print('LOWEST %s frame %d: %.3f m, on %s' % (name, frame, lowest, part))
             assert name == 'pull-up' or abs(lowest) < 0.03, '%s floats or sinks: %s is at %.3f m' % (name, part, lowest)
+            if isinstance(look, str):  # a close-up: the camera sits at this offset from a bone and looks at it
+                look = rig.matrix_world @ pb[look].matrix.to_translation()
+                place_ = look + Vector(place_)
             picture('%s_%d' % (name, i + 1), place_, look, colours)
 
     if not ONLY:  # every zone in its own colour on the resting body, front and back
