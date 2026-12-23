@@ -2,11 +2,13 @@
 // Run from the workspace root: node data/check.mjs
 import { writeFileSync } from 'node:fs';
 import { EXERCISES } from './exercises.js';
-import { LEVELS, WORKOUTS } from './workouts.js';
+import { LEVELS, PACES, WORKOUTS } from './workouts.js';
 
 const problems = [];
 for (const l of LEVELS) if (!l.name || !(l.scale > 0)) problems.push('level ' + l.id + ' needs a name and a scale above 0');
-for (const list of [EXERCISES, WORKOUTS, LEVELS]) {
+for (const p of PACES) if (!p.name || !(p.steps > 0)) problems.push('pace ' + p.id + ' needs a name and steps above 0');
+if (PACES.filter(p => p.first).length !== 1) problems.push('exactly one pace must have first: true');
+for (const list of [EXERCISES, WORKOUTS, LEVELS, PACES]) {
   const seen = new Set();
   for (const { id } of list) {
     if (!id || seen.has(id)) problems.push('missing or repeated id "' + id + '"');

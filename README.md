@@ -71,7 +71,7 @@ Installing to the home screen and offline use are not built yet. Until then, the
 - **Exercise**: choose one from the first dropdown. Drag the figure to rotate it, pinch or scroll to zoom, and use Play / Pause.
 - **Sets**: under an exercise, type your reps and tap "Add set". Today's sets and their total show at once; earlier days are listed below.
 - **Combo workout**: choose one from the second dropdown and set your level. Tap Start. Tap "+1 round" after each round of Cindy, and Finish at the end. The result is added to the history under the timer.
-- **Walk timer**: tap the "Walk timer" button, then Start. Stop saves the walk. The steps are an estimate (minutes walked × steps per minute), not a real count; you can change the steps per minute.
+- **Walk timer**: tap the "Walk timer" button, then Start. Stop saves the walk. Pick your pace (Stroll, Walk, Brisk walk, Jog or Run) and change it when you speed up or slow down. The steps are an estimate from the time and the pace, not a real count.
 - Tap a movement in a combo to see its animation. "Back to the timer" returns to the running clock.
 - The timer keeps correct time while the screen is locked.
 

@@ -20,3 +20,13 @@ export const LEVELS = [
   { id: 'mid', name: 'Mid', scale: 0.75 },
   { id: 'advanced', name: 'Advanced', scale: 1 },
 ];
+
+// Paces the walk timer offers, slowest first. `steps` is a typical number of steps per minute for an adult.
+// `first: true` marks the one a new user starts on; exactly one pace has it.
+export const PACES = [
+  { id: 'stroll', name: 'Stroll', steps: 80 },
+  { id: 'walk', name: 'Walk', steps: 100, first: true },
+  { id: 'brisk', name: 'Brisk walk', steps: 120 },
+  { id: 'jog', name: 'Jog', steps: 150 },
+  { id: 'run', name: 'Run', steps: 170 },
+];

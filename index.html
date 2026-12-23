@@ -10,7 +10,8 @@
   body{margin:0;font:16px/1.45 system-ui,"Segoe UI",Roboto,sans-serif;background:#f1f1ef;color:#1d1f22}
   main{max-width:560px;margin:0 auto;padding:12px}
   .pick{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:12px}
-  .pick label{display:grid;gap:4px;font-size:14px;color:#5c6066}
+  .pick label,.field{display:grid;gap:4px;font-size:14px;color:#5c6066}
+  .field{margin-bottom:10px}
   select{width:100%;min-height:44px;padding:0 10px;font:inherit;color:#1d1f22;background:#fff;border:1px solid #c4c4bf;border-radius:10px}
   #stage{position:relative;aspect-ratio:4/5;max-height:72vh;width:100%;border-radius:14px;overflow:hidden;background:radial-gradient(circle at 50% 40%,#f6f6f4,#d9d9d5)}
   canvas{display:block;width:100%;height:100%;touch-action:none;cursor:grab}
@@ -57,7 +58,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { EXERCISES } from './data/exercises.js';
-import { LEVELS, WORKOUTS } from './data/workouts.js';
+import { LEVELS, PACES, WORKOUTS } from './data/workouts.js';
 
 const $ = id => document.getElementById(id);
 const pickExercise = $('exercise'), pickWorkout = $('workout'), pickLevel = $('level');
@@ -71,7 +72,8 @@ const results = load('results', []); // newest first: { id, level, at, seconds, 
 let timer = load('timer', null); // the combo in progress, or null: { id, level, start, paused, pausedAt, minute, rounds }
 if (timer && !WORKOUTS.some(w => w.id === timer.id)) timer = null;
 const walks = load('walks', []); // newest first: { at, seconds, steps }
-let walk = load('walk', null); // the walk in progress, or null: { start, paused, pausedAt }
+let walk = load('walk', null); // the walk in progress, or null: { start, paused, pausedAt, steps, since }
+if (walk) walk = { steps: 0, since: 0, ...walk }; // a walk started before paces existed
 const sets = load('sets', []); // oldest first: { id of the exercise, at, reps }
 const dateText = at => new Date(at).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
 
@@ -236,8 +238,13 @@ function drawTimer() {
 }
 
 // ---------- walk timer ----------
-// A web page cannot count real steps, so the steps are estimated: minutes walked x steps per minute.
-const pace = () => Number(localStorage.getItem('pace')) || 100; // steps per minute
+// A web page cannot count real steps, so the steps are estimated: minutes walked x the steps per minute of the chosen pace.
+const pace = () => PACES.find(p => p.id === localStorage.getItem('pace')) ?? PACES.find(p => p.first);
+// Steps so far: the steps banked at the last change of pace, plus the time since then at the pace of now.
+// So changing from Walk to Jog changes only the steps still to come.
+const stepsAfter = (banked, since, seconds, rate) => Math.round(banked + (seconds - since) / 60 * rate);
+console.assert(stepsAfter(1000, 600, 720, 150) === 1300, 'stepsAfter'); // self-check: 10 min walked, then 2 min jogged
+const walkSteps = () => walk ? stepsAfter(walk.steps, walk.since, elapsed(walk), pace().steps) : 0;
 const stepsText = steps => 'about ' + steps.toLocaleString() + ' steps';
 const walkInfo = () => `<h1>Walk timer</h1>
   <p class="clock" id="walkclock" role="timer" aria-live="off"></p>
@@ -246,8 +253,9 @@ const walkInfo = () => `<h1>Walk timer</h1>
     <button class="btn go" type="button" id="walkstart" data-act="walk"></button>
     <button class="btn" type="button" id="walkstop" data-act="stop">Stop</button>
   </div>
-  <label class="m check">Steps per minute <input id="pace" type="number" inputmode="numeric" min="40" max="200" value="${pace()}"></label>
-  <p class="m">The steps are an estimate from the time walked, not a count. A brisk walk is about 100 steps per minute.</p>
+  <label class="field">Pace<select id="pace">${PACES.map(p =>
+    `<option value="${p.id}"${p === pace() ? ' selected' : ''}>${p.name} · about ${p.steps} steps a minute</option>`).join('')}</select></label>
+  <p class="m">The steps are an estimate from the time walked, not a count. Change the pace when you speed up or slow down.</p>
   <h2>History</h2>
   ${walks.slice(0, 10).map(w => `<p class="m">${dateText(w.at)} · ${clockText(w.seconds)} · ${stepsText(w.steps)}</p>`).join('') || '<p class="m">No walks yet.</p>'}` + inProgress();
 function drawWalk() {
@@ -255,16 +263,10 @@ function drawWalk() {
   const seconds = walk ? Math.floor(elapsed(walk)) : 0;
   const set = (el, text) => { if (el.textContent !== text) el.textContent = text; };
   set($('walkclock'), clockText(seconds));
-  set($('walksteps'), stepsText(Math.round(seconds / 60 * pace())) + ' (estimated)');
+  set($('walksteps'), stepsText(walkSteps()) + ' (estimated)');
   set($('walkstart'), !walk ? 'Start' : walk.pausedAt ? 'Resume' : 'Pause');
   $('walkstop').disabled = !walk;
 }
-info.oninput = e => { // the steps-per-minute setting; a value outside 40 to 200 is ignored
-  const n = Math.round(Number(e.target.value));
-  if (e.target.id !== 'pace' || !(n >= 40 && n <= 200)) return;
-  localStorage.setItem('pace', n);
-  drawWalk();
-};
 
 const buzz = pattern => { if (localStorage.getItem('buzz') !== 'off') navigator.vibrate?.(pattern); };
 setInterval(() => {
@@ -300,13 +302,12 @@ const ACTIONS = {
   back() { pickWorkout.value = timer.id; pickExercise.value = ''; choose(); },
   walk() { // Start, Pause and Resume of the walk are the same button
     const now = Date.now();
-    if (!walk) walk = { start: now, paused: 0, pausedAt: null };
+    if (!walk) walk = { start: now, paused: 0, pausedAt: null, steps: 0, since: 0 };
     else if (walk.pausedAt) { walk.paused += now - walk.pausedAt; walk.pausedAt = null; }
     else walk.pausedAt = now;
   },
   stop() {
-    const seconds = Math.floor(elapsed(walk));
-    walks.unshift({ at: Date.now(), seconds, steps: Math.round(seconds / 60 * pace()) });
+    walks.unshift({ at: Date.now(), seconds: Math.floor(elapsed(walk)), steps: walkSteps() });
     save('walks', walks);
     walk = null;
   },
@@ -327,7 +328,14 @@ info.onclick = e => {
   if (['finish', 'stop'].includes(b.dataset.act)) show(); // the history gains a line, and after a combo the level unlocks
   else { pickLevel.disabled = !!timer; drawTimer(); drawWalk(); }
 };
-info.onchange = e => { if (e.target.id === 'buzz') localStorage.setItem('buzz', e.target.checked ? 'on' : 'off'); };
+info.onchange = e => {
+  if (e.target.id === 'buzz') localStorage.setItem('buzz', e.target.checked ? 'on' : 'off');
+  if (e.target.id === 'pace') { // the steps walked so far keep the pace they were walked at
+    if (walk) { walk.steps = walkSteps(); walk.since = elapsed(walk); save('walk', walk); }
+    localStorage.setItem('pace', e.target.value);
+    drawWalk();
+  }
+};
 
 // ---------- exercise viewer ----------
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });

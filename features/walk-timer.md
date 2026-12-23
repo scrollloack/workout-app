@@ -10,17 +10,19 @@ Built so far: everything under "What the user sees", in `index.html`, opened by 
 
 ## What the user sees
 - Start, Pause and Stop buttons, and the time walked. Start, Pause and Resume are one button.
-- Estimated steps = minutes walked x steps per minute, labelled "estimated".
-- A steps-per-minute setting, 100 by default, that the user can change, from 40 to 200.
+- Estimated steps = minutes walked x the steps per minute of the chosen pace, labelled "estimated".
+- A "Pace" dropdown in plain words (Stroll, Walk, Brisk walk, Jog, Run), on Walk for a new user. Nobody has to know their steps per minute.
+- Changing the pace in the middle of a walk changes only the steps still to come.
 - On Stop, the walk is saved with the date, the time and the estimate of that moment, and shown in a short history (the last 10 walks).
 - A walk and a combo workout can run at the same time; each keeps its own clock.
 
 ## Data it uses
-- Saved on the phone: `pace` (the steps-per-minute setting), `walk` (the walk in progress) and `walks` (the past walks, newest first).
+- The paces and their steps per minute are in [workouts.js](../data/workouts.js).
+- Saved on the phone: `pace` (the chosen pace), `walk` (the walk in progress) and `walks` (the past walks, newest first).
 
 ## Done when
 - [ ] The time is still correct after the screen was locked and reopened.
-- [ ] Changing steps per minute changes the estimate.
+- [ ] Changing the pace changes the estimate from that moment on.
 - [ ] A stopped walk appears in the history after a reload.
 
 ## Open questions

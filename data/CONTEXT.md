@@ -1,6 +1,6 @@
 # data - the lists the app shows
 
-One job: hold every exercise and every combo workout as plain data. Screens only read these files.
+One job: hold every exercise, every combo workout, the levels and the walking paces as plain data. Screens only read these files.
 
 ## Inputs
 - Working (this run): the request, naming the exercise or workout to add or change
