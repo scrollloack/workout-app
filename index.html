@@ -35,16 +35,9 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
-// One exercise for now. "main" and "help" name the muscle zones stored in the model (see tools/build_model.py).
-const EXERCISE = {
-  name: 'Air squat', clip: 'squat',
-  main: { quads: 'Quads', glutes: 'Glutes' },
-  help: { hams: 'Hamstrings', lowback: 'Lower back' },
-  steps: ['Stand with feet shoulder-width apart, toes slightly out.',
-    'Send the hips back and down until they are below the knees.',
-    'Push through the whole foot to stand tall.'],
-  tip: 'Keep your weight over the middle of the foot. Balanced there, hips and knees share the load. Knees may pass the toes as long as the heels stay down.',
-};
+import { EXERCISES } from './data/exercises.js';
+
+const EXERCISE = EXERCISES[0]; // one exercise for now; the dashboard will choose (features/dashboard.md)
 const SKIN = new THREE.Color(0xb4b6b9), HOT = new THREE.Color(0xe0392e), WARM = new THREE.Color(0xe79a8f);
 
 const names = zones => Object.values(zones).join(', ');
