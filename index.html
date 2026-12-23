@@ -110,9 +110,7 @@ renderer.shadowMap.enabled = true;
 
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(35, 1, 0.1, 50);
-camera.position.set(1.9, 1.15, 3.0);
 const controls = new OrbitControls(camera, canvas);
-controls.target.set(0, 0.8, 0);
 Object.assign(controls, { enableDamping: true, enablePan: false, minDistance: 2, maxDistance: 7, maxPolarAngle: Math.PI / 2 });
 
 scene.add(new THREE.HemisphereLight(0xffffff, 0x8f8f8a, 1.5));
@@ -120,7 +118,7 @@ const sun = new THREE.DirectionalLight(0xffffff, 2.4);
 sun.position.set(2.5, 5, 3);
 sun.castShadow = true;
 sun.shadow.mapSize.set(1024, 1024);
-Object.assign(sun.shadow.camera, { left: -1.6, right: 1.6, top: 2.2, bottom: -1, near: 0.5, far: 12 });
+Object.assign(sun.shadow.camera, { left: -2.2, right: 2.2, top: 3, bottom: -2, near: 0.5, far: 12 });
 scene.add(sun);
 const floor = new THREE.Mesh(new THREE.CircleGeometry(4, 48), new THREE.ShadowMaterial({ opacity: 0.22 }));
 floor.rotation.x = -Math.PI / 2;
@@ -145,13 +143,16 @@ function paint(geometry, exercise) {
   geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
 }
 
-let model; // { body, mixer, clips }, set when the file has loaded
+let model; // { body, props, mixer, clips }, set when the file has loaded
 function play(exercise) {
   if (!model) return; // the loader below calls show() again when the model arrives
   try {
     const clip = THREE.AnimationClip.findByName(model.clips, exercise.clip);
     if (!clip) throw new Error('The model has no clip "' + exercise.clip + '"');
     paint(model.body.geometry, exercise);
+    for (const p of model.props) p.visible = (exercise.props || []).includes(p.name);
+    camera.position.set(...exercise.camera.from);
+    controls.target.set(...exercise.camera.at);
     model.mixer.stopAllAction();
     model.mixer.clipAction(clip).play();
     model.mixer.setTime(still === null ? 0 : still * clip.duration); // also shows the pose while paused
@@ -166,12 +167,14 @@ showPlaying();
 
 new GLTFLoader().load('assets/human.glb', gltf => {
   let body;
-  gltf.scene.traverse(o => { if (o.isSkinnedMesh) body = o; });
+  const props = []; // everything that is not the body, such as the pull-up bar
+  gltf.scene.traverse(o => { if (o.isSkinnedMesh) body = o; else if (o.isMesh) props.push(o); });
+  for (const p of props) { p.material = new THREE.MeshStandardMaterial({ color: 0x7d838c, roughness: 0.5 }); p.castShadow = true; }
   body.material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7 });
   body.castShadow = true;
   body.frustumCulled = false; // its bounds are from the standing pose only
   scene.add(gltf.scene);
-  model = { body, mixer: new THREE.AnimationMixer(gltf.scene), clips: gltf.animations };
+  model = { body, props, mixer: new THREE.AnimationMixer(gltf.scene), clips: gltf.animations };
   show();
 }, undefined, e => { status.textContent = 'Could not load the model.'; console.error(e); });
 

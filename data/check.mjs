@@ -17,6 +17,7 @@ for (const e of EXERCISES) {
   for (const field of ['name', 'main', 'help', 'tip']) if (!e[field]) problems.push(e.id + ' has no ' + field);
   if (!e.steps?.length) problems.push(e.id + ' has no steps');
   if (e.clip === undefined) problems.push(e.id + ' has no clip (use null until it is built)');
+  if (e.clip && !(e.camera?.from?.length === 3 && e.camera?.at?.length === 3)) problems.push(e.id + ' has a clip but no camera { from, at }');
 }
 const ids = EXERCISES.map(e => e.id);
 for (const w of WORKOUTS) {

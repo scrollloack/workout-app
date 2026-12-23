@@ -11,7 +11,7 @@ Do NOT load: `vendor/`, `assets/`, the specs in `features/`.
 
 ## Process
 1. Add or change one entry. Keep the shape of the entries around it; the comment at the top of each file explains the fields.
-2. A new exercise starts with `clip: null`. Its animation is added by [tools](../tools/CONTEXT.md), which then sets the clip name.
+2. A new exercise starts with `clip: null`. Its animation is added by [tools](../tools/CONTEXT.md), which then sets the clip name, the `camera` and any `props`.
 3. A workout may only name exercise ids that exist in `exercises.js`.
 4. Run `node data/check.mjs`.
 

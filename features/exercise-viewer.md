@@ -4,7 +4,7 @@ status: building
 ---
 # Exercise viewer
 
-Built so far: the air squat plays in `index.html`. The other three exercises have data but no animation.
+Built so far: air squat, push-up, pull-up and sit-up play in `index.html`, each with its own camera. The pull-up shows a bar.
 
 ## What the user sees
 - The 3D figure doing the exercise in a loop. Drag rotates it, pinch or scroll zooms.

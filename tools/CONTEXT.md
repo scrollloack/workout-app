@@ -11,13 +11,14 @@ Do NOT load: `vendor/`, `assets/human.glb` (it is binary), the specs in `feature
 ## Process
 To add an exercise's animation:
 1. Read the exercise's entry: the zone names under `main` and `help`.
-2. In `build_model.py`, add a pose function and a `clip(...)` call, add any zone missing from `MUSCLES`, and add a line for its check pictures.
+2. In `build_model.py`, add a pose function, add a line to `BUILD` keyed by the exercise id (that id becomes the clip name) with its check-picture views, and add any zone missing from `MUSCLES`.
 3. Build, from the workspace root:
    `"C:\Program Files\Blender Foundation\Blender 5.3\blender.exe" --background --python tools/build_model.py -- tools/check`
-4. Look at the pictures in `tools/check/`. Feet and hands that should stay planted do, joints bend the right way, red sits on the right muscles. If not, fix the pose and build again.
-5. Set the exercise's `clip` in `../data/exercises.js` to the new clip name, then run `node data/check.mjs`.
+   While tuning one pose, add its id at the end (`... -- tools/check push-up`): faster, pictures only, the model file is not rewritten. Finish with a full build.
+4. Look at the pictures in `tools/check/`: `<id>_1.png`, `<id>_2.png`... for each exercise, and `zones_front.png` / `zones_back.png` with every zone in its own colour. Feet and hands that should stay planted do, joints bend the right way, red sits on the right muscles. If not, fix the pose and build again.
+5. In `../data/exercises.js`, set the exercise's `clip` to its id, give it a `camera`, and list any extra object it needs under `props` (the pull-up uses `Bar`). Then run `node data/check.mjs`.
 
-Blender needs the MPFB add-on. Hands and feet are placed by the script's own maths (`plant`), not by Blender's solver, which bent the knees backward.
+Blender needs the MPFB add-on. Hands and feet are placed by the script's own maths (`reach`, `plant`), not by Blender's solver, which bent the knees backward. The build stops with a message if a floor exercise floats above the floor or sinks through it.
 
 ## Outputs
 - `../assets/human.glb`, generated; never edit by hand
