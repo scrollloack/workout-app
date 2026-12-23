@@ -3,11 +3,15 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Workout prototype</title>
+<title>Workout</title>
 <style>
   *{box-sizing:border-box}
+  [hidden]{display:none!important}
   body{margin:0;font:16px/1.45 system-ui,"Segoe UI",Roboto,sans-serif;background:#f1f1ef;color:#1d1f22}
   main{max-width:560px;margin:0 auto;padding:12px}
+  .pick{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:12px}
+  .pick label{display:grid;gap:4px;font-size:14px;color:#5c6066}
+  select{width:100%;min-height:44px;padding:0 10px;font:inherit;color:#1d1f22;background:#fff;border:1px solid #c4c4bf;border-radius:10px}
   #stage{position:relative;aspect-ratio:4/5;max-height:72vh;width:100%;border-radius:14px;overflow:hidden;background:radial-gradient(circle at 50% 40%,#f6f6f4,#d9d9d5)}
   canvas{display:block;width:100%;height:100%;touch-action:none;cursor:grab}
   #status{position:absolute;inset:0;margin:0;display:grid;place-items:center;color:#5c6066;pointer-events:none}
@@ -15,40 +19,91 @@
   h1{font-size:22px;margin:14px 0 6px}
   .m{margin:0 0 2px;font-size:14px;color:#5c6066}
   .dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px}
-  ol{margin:10px 0;padding-left:22px}
+  ol,ul{margin:10px 0;padding-left:22px}
   .tip{margin:0;padding:10px 12px;border-radius:10px;background:#e7e7e3;font-size:15px}
 </style>
 <script type="importmap">{"imports":{"three":"./vendor/three/build/three.module.js","three/addons/":"./vendor/three/examples/jsm/"}}</script>
 </head>
 <body>
 <main>
+  <div class="pick">
+    <label>Exercise<select id="exercise"></select></label>
+    <label>Combo workout<select id="workout"></select></label>
+    <label>Level<select id="level"></select></label>
+  </div>
   <div id="stage">
-    <canvas id="view"></canvas>
+    <canvas id="view" aria-label="3D animation of the exercise. Drag to rotate."></canvas>
     <p id="status" role="status">Loading model…</p>
     <button id="play" type="button">Pause</button>
   </div>
-  <div id="info"></div>
+  <div id="info" aria-live="polite"></div>
 </main>
 
 <script type="module">
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-
 import { EXERCISES } from './data/exercises.js';
+import { LEVELS, WORKOUTS } from './data/workouts.js';
 
-const EXERCISE = EXERCISES[0]; // one exercise for now; the dashboard will choose (features/dashboard.md)
+const $ = id => document.getElementById(id);
+const pickExercise = $('exercise'), pickWorkout = $('workout'), pickLevel = $('level');
+const stage = $('stage'), canvas = $('view'), status = $('status'), button = $('play'), info = $('info');
 const SKIN = new THREE.Color(0xb4b6b9), HOT = new THREE.Color(0xe0392e), WARM = new THREE.Color(0xe79a8f);
 
-const names = zones => Object.values(zones).join(', ');
-document.getElementById('info').innerHTML = `<h1>${EXERCISE.name}</h1>
-  <p class="m"><span class="dot" style="background:#e0392e"></span>Main: ${names(EXERCISE.main)}</p>
-  <p class="m"><span class="dot" style="background:#e79a8f"></span>Helping: ${names(EXERCISE.help)}</p>
-  <ol>${EXERCISE.steps.map(s => `<li>${s}</li>`).join('')}</ol>
-  <p class="tip"><b>Why:</b> ${EXERCISE.tip}</p>`;
+// ---------- dashboard: the three dropdowns ----------
+const options = (list, first) => (first ? `<option value="">${first}</option>` : '') +
+  list.map(item => `<option value="${item.id}">${item.name}</option>`).join('');
+pickExercise.innerHTML = options(EXERCISES.map(e => ({ id: e.id, name: e.clip ? e.name : e.name + ' (animation coming)' })), 'Choose…');
+pickWorkout.innerHTML = options(WORKOUTS, 'Choose…');
+pickLevel.innerHTML = options(LEVELS);
 
-const canvas = document.getElementById('view'), status = document.getElementById('status'), button = document.getElementById('play');
-canvas.setAttribute('aria-label', EXERCISE.name + ', 3D animation. Drag to rotate.');
+// First visit shows the first exercise. ?show=workout:cindy&level=mid and ?still=0..1 exist for screenshots.
+const params = new URLSearchParams(location.search), still = params.get('still');
+const [kind, id] = (params.get('show') ?? localStorage.getItem('show') ?? 'exercise:' + EXERCISES[0].id).split(':');
+(kind === 'workout' ? pickWorkout : pickExercise).value = id;
+pickLevel.value = params.get('level') ?? localStorage.getItem('level') ?? LEVELS[0].id;
+
+pickExercise.onchange = () => { pickWorkout.value = ''; choose(); };
+pickWorkout.onchange = () => { pickExercise.value = ''; choose(); };
+pickLevel.onchange = () => { localStorage.setItem('level', pickLevel.value); show(); };
+function choose() {
+  localStorage.setItem('show', pickWorkout.value ? 'workout:' + pickWorkout.value : 'exercise:' + pickExercise.value);
+  show();
+}
+
+function show() {
+  const exercise = EXERCISES.find(e => e.id === pickExercise.value), workout = WORKOUTS.find(w => w.id === pickWorkout.value);
+  stage.hidden = !exercise?.clip;
+  if (exercise) {
+    info.innerHTML = exerciseInfo(exercise);
+    if (exercise.clip) play(exercise);
+  } else info.innerHTML = workout ? workoutInfo(workout) : '<p>Choose an exercise or a combo workout.</p>';
+}
+
+const names = zones => Object.values(zones).join(', ');
+const exerciseInfo = e => `<h1>${e.name}</h1>
+  ${e.clip ? '' : '<p class="m">The animation for this exercise is not built yet.</p>'}
+  <p class="m"><span class="dot" style="background:#e0392e"></span>Main: ${names(e.main)}</p>
+  <p class="m"><span class="dot" style="background:#e79a8f"></span>Helping: ${names(e.help)}</p>
+  <ol>${e.steps.map(s => `<li>${s}</li>`).join('')}</ol>
+  <p class="tip"><b>Why:</b> ${e.tip}</p>`;
+
+const TIMING = {
+  amrap: minutes => `As many rounds as possible in ${minutes} minutes. One round:`,
+  emom: minutes => `One round at the start of every minute, for ${minutes} minutes. One round:`,
+  'for-time': () => 'One round, as fast as you can:',
+};
+function workoutInfo(w) {
+  const level = LEVELS.find(l => l.id === pickLevel.value) ?? LEVELS[0];
+  const scale = n => Math.max(1, Math.round(n * level.scale));
+  return `<h1>${w.name}</h1>
+    <p class="m">${level.name} level</p>
+    <p>${TIMING[w.kind](scale(w.minutes))}</p>
+    <ul>${w.round.map(([id, reps]) => `<li>${scale(reps)} × ${EXERCISES.find(e => e.id === id).name}</li>`).join('')}</ul>`;
+}
+
+// ---------- exercise viewer ----------
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.shadowMap.enabled = true;
@@ -73,13 +128,13 @@ floor.receiveShadow = true;
 scene.add(floor);
 
 // Colour every point of the body: grey skin, light red on helping muscles, red on main muscles.
-function paint(geometry) {
+function paint(geometry, exercise) {
   const zone = name => {
     const a = geometry.attributes['_' + name];
     if (!a) throw new Error('The model has no muscle zone "' + name + '"');
     return a;
   };
-  const help = Object.keys(EXERCISE.help).map(zone), main = Object.keys(EXERCISE.main).map(zone);
+  const help = Object.keys(exercise.help).map(zone), main = Object.keys(exercise.main).map(zone);
   const count = geometry.attributes.position.count, colors = new Float32Array(count * 3), c = new THREE.Color();
   for (let i = 0; i < count; i++) {
     c.copy(SKIN);
@@ -90,32 +145,38 @@ function paint(geometry) {
   geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
 }
 
-// ?still=0..1 freezes the rep at one point (used for screenshots).
-const still = new URLSearchParams(location.search).get('still');
-let mixer, playing = still === null && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+let model; // { body, mixer, clips }, set when the file has loaded
+function play(exercise) {
+  if (!model) return; // the loader below calls show() again when the model arrives
+  try {
+    const clip = THREE.AnimationClip.findByName(model.clips, exercise.clip);
+    if (!clip) throw new Error('The model has no clip "' + exercise.clip + '"');
+    paint(model.body.geometry, exercise);
+    model.mixer.stopAllAction();
+    model.mixer.clipAction(clip).play();
+    model.mixer.setTime(still === null ? 0 : still * clip.duration); // also shows the pose while paused
+    status.textContent = '';
+  } catch (e) { status.textContent = e.message; console.error(e); }
+}
+
+let playing = still === null && !matchMedia('(prefers-reduced-motion: reduce)').matches;
 const showPlaying = () => { button.textContent = playing ? 'Pause' : 'Play'; };
 button.onclick = () => { playing = !playing; showPlaying(); };
 showPlaying();
 
 new GLTFLoader().load('assets/human.glb', gltf => {
-  try {
-    let body;
-    gltf.scene.traverse(o => { if (o.isSkinnedMesh) body = o; });
-    paint(body.geometry);
-    body.material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7 });
-    body.castShadow = true;
-    body.frustumCulled = false; // its bounds are from the standing pose only
-    scene.add(gltf.scene);
-    const clip = THREE.AnimationClip.findByName(gltf.animations, EXERCISE.clip);
-    if (!clip) throw new Error('The model has no clip "' + EXERCISE.clip + '"');
-    mixer = new THREE.AnimationMixer(gltf.scene);
-    mixer.clipAction(clip).play();
-    if (still !== null) mixer.setTime(still * clip.duration);
-    status.remove();
-  } catch (e) { status.textContent = e.message; console.error(e); }
+  let body;
+  gltf.scene.traverse(o => { if (o.isSkinnedMesh) body = o; });
+  body.material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7 });
+  body.castShadow = true;
+  body.frustumCulled = false; // its bounds are from the standing pose only
+  scene.add(gltf.scene);
+  model = { body, mixer: new THREE.AnimationMixer(gltf.scene), clips: gltf.animations };
+  show();
 }, undefined, e => { status.textContent = 'Could not load the model.'; console.error(e); });
 
 new ResizeObserver(() => {
+  if (!canvas.clientWidth) return; // hidden while a combo or an exercise without animation is shown
   renderer.setSize(canvas.clientWidth, canvas.clientHeight, false);
   camera.aspect = canvas.clientWidth / canvas.clientHeight;
   camera.updateProjectionMatrix();
@@ -125,10 +186,13 @@ let last = performance.now();
 renderer.setAnimationLoop(now => {
   const dt = Math.min(0.1, (now - last) / 1000);
   last = now;
-  if (playing && mixer) mixer.update(dt);
+  if (stage.hidden) return;
+  if (playing && model) model.mixer.update(dt);
   controls.update();
   renderer.render(scene, camera);
 });
+
+show();
 </script>
 </body>
 </html>
