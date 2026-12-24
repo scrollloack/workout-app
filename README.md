@@ -16,7 +16,7 @@ It is a plain web page: HTML, CSS and JavaScript with [three.js](https://threejs
 | Combo workouts | Cindy, Chelsea and Angie with the right timer, scaled to your level, results kept in a history | works, not yet tried on a phone |
 | Set tracker | Log sets and reps for each exercise, with a history by day | works, not yet tried on a phone |
 | Walk timer | Time a walk and estimate the steps from the minutes walked | works, not yet tried on a phone |
-| Install and offline | Add to the home screen, use without internet | built, not yet on GitHub Pages or tried on a phone |
+| Install and offline | Add to the home screen, use without internet | live on GitHub Pages, install not yet tried on a phone |
 
 The live state of every part is in [features/_index.md](features/_index.md).
 
@@ -30,21 +30,26 @@ The live state of every part is in [features/_index.md](features/_index.md).
 
 These are the Advanced numbers. Mid uses three quarters of the minutes and reps, Beginner uses half.
 
-## Requirements
+## Install on Android
 
-To run the app you need only:
+1. Open https://scrollloack.github.io/workout-app/ in Chrome on the phone.
+2. Tap the menu (three dots), then **Add to Home screen**, then **Install**.
+3. Open **Workout** from the home screen.
 
-- a current browser (Chrome, Edge, Firefox or Safari);
-- any program that serves a folder over HTTP. The steps below use Python 3, which many computers already have.
+After that first visit the app is stored on the phone and works without internet. What you log is stored on the phone too, so clearing Chrome's site data erases it.
 
-To change the app you may also need:
+On a computer or an iPhone, open the same address in a current browser (Chrome, Edge, Firefox or Safari).
+
+## Run it on a computer
+
+This is only for changing the app. To use it, follow "Install on Android" above.
+
+You need Python 3, or any other program that serves a folder over HTTP. To change the app you may also need:
 
 - [Node.js](https://nodejs.org) 18 or newer, for the data check;
 - [Blender](https://www.blender.org) 5.3 with the free [MPFB](https://static.makehumancommunity.org/mpfb.html) add-on, only to rebuild the 3D model.
 
 There is nothing to compile and no packages to install.
-
-## Installation
 
 1. Get the code:
 
@@ -63,9 +68,9 @@ There is nothing to compile and no packages to install.
 
 To stop the server, press `Ctrl+C` in the window where it runs. If port 3000 is taken, use another number in both places.
 
-### On a phone
+### Try your copy on a phone
 
-Installing to the home screen and offline use need an `https` address, so they will work once the app is on GitHub Pages. Until then, the phone can open the app from your computer when both are on the same Wi-Fi: start the server with `python -m http.server 3000 --bind 0.0.0.0` and open `http://<your computer's IP address>:3000` on the phone.
+To see a change on a phone before it is published, put the phone on the same Wi-Fi as the computer, start the server with `python -m http.server 3000 --bind 0.0.0.0` and open `http://<your computer's IP address>:3000` on the phone. The app runs from that address, but it cannot be installed from it: installing needs the `https` address above.
 
 ## How to use it
 

@@ -7,7 +7,7 @@ Thank you for wanting to help. This page says how to propose a change and what a
 - For a bug, a wrong exercise cue or a small fix: open a pull request straight away.
 - For a new exercise, a new part of the app or anything that changes how the app looks: open an issue first and describe it. That saves you from building something that will not be merged.
 
-To run the app on your computer, follow "Installation" in the [README](README.md).
+To run the app on your computer, follow "Run it on a computer" in the [README](README.md).
 
 ## The rules of this project
 
