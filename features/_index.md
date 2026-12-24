@@ -4,7 +4,7 @@
 - [Combo workouts](combo-workouts.md) - Runs a preset combo workout (Cindy, Chelsea, Angie) with its timer and saves the result (building)
 - [Dashboard](dashboard.md) - The way to choose an exercise, a combo workout, the walk timer and the level (building)
 - [Exercise viewer](exercise-viewer.md) - Shows one exercise as a 3D animation with its working muscles, steps and a biomechanics tip (building)
-- [Install and offline](install-offline.md) - Makes the app installable on an Android home screen, usable offline, and live on GitHub Pages (planned)
+- [Install and offline](install-offline.md) - Makes the app installable on an Android home screen, usable offline, and live on GitHub Pages (building)
 - [Set tracker](set-tracker.md) - Logs sets and reps for the chosen exercise and keeps a history by day (building)
 - [Themes](themes.md) - Three layouts (Tabs, Rows, Tiles), each in light and dark colours, on a screen that does not scroll (building)
 - [Walk timer](walk-timer.md) - Times a walk and estimates the steps from the minutes walked (building)

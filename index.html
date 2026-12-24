@@ -4,6 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Workout</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icons/icon.svg">
 <!-- Set the theme before the first paint, so the page never flashes the wrong look. ?theme= and ?mode= exist for screenshots. -->
 <script>{
   const q = new URLSearchParams(location.search), pick = (key, allowed) => allowed.find(v => v === (q.get(key) ?? localStorage.getItem(key))) ?? allowed[0];
@@ -669,6 +671,9 @@ renderer.setAnimationLoop(now => {
 });
 
 show();
+
+// Keep the app's files on the phone for use with no internet. Browsers allow this only on https or localhost.
+navigator.serviceWorker?.register('sw.js');
 </script>
 </body>
 </html>

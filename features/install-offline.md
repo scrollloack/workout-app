@@ -1,6 +1,6 @@
 ---
 description: Makes the app installable on an Android home screen, usable offline, and live on GitHub Pages
-status: planned
+status: building
 ---
 # Install and offline
 
@@ -11,7 +11,19 @@ Built last, when the other parts are done.
 - The app opens and works with no internet after the first visit.
 
 ## Data it uses
-- A `manifest.json`, the app icons, and a service worker that keeps `index.html`, `data/`, `vendor/` and `assets/` on the phone.
+- `manifest.json`: the app's name, its icons and "open full screen", which Chrome reads to offer the install.
+- `icons/`: `icon.svg` is the drawing; `icon-192.png` and `icon-512.png` are pictures of it.
+- `sw.js`: the service worker. It keeps `index.html`, `data/`, `vendor/`, `assets/` and `icons/` on the phone. It asks the internet first and uses the saved copy only when there is no internet, so a new version needs no extra step.
+
+## How it is checked and rebuilt
+- `python -I _tools/offline.py` must print `pass`: it compares the file list in `sw.js` with the folders. Run it after adding, renaming or removing a file the app loads.
+- Install and offline work only on `https` or on `localhost`. On the phone that means the GitHub Pages address, not the Wi-Fi address of the computer.
+- After changing `icons/icon.svg`, make the two pictures again with Edge, the server running (give `--screenshot` the full path of the file):
+
+  ```
+  msedge --headless --hide-scrollbars --window-size=512,512 --screenshot=<folder>\icons\icon-512.png http://localhost:3000/icons/icon.svg
+  msedge --headless --hide-scrollbars --window-size=512,512 --force-device-scale-factor=0.375 --screenshot=<folder>\icons\icon-192.png http://localhost:3000/icons/icon.svg
+  ```
 
 ## Done when
 - [ ] The repository is public and GitHub Pages serves it.

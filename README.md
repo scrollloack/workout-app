@@ -16,7 +16,7 @@ It is a plain web page: HTML, CSS and JavaScript with [three.js](https://threejs
 | Combo workouts | Cindy, Chelsea and Angie with the right timer, scaled to your level, results kept in a history | works, not yet tried on a phone |
 | Set tracker | Log sets and reps for each exercise, with a history by day | works, not yet tried on a phone |
 | Walk timer | Time a walk and estimate the steps from the minutes walked | works, not yet tried on a phone |
-| Install and offline | Add to the home screen, use without internet | planned |
+| Install and offline | Add to the home screen, use without internet | built, not yet on GitHub Pages or tried on a phone |
 
 The live state of every part is in [features/_index.md](features/_index.md).
 
@@ -65,7 +65,7 @@ To stop the server, press `Ctrl+C` in the window where it runs. If port 3000 is 
 
 ### On a phone
 
-Installing to the home screen and offline use are not built yet. Until then, the phone can open the app from your computer when both are on the same Wi-Fi: start the server with `python -m http.server 3000 --bind 0.0.0.0` and open `http://<your computer's IP address>:3000` on the phone.
+Installing to the home screen and offline use need an `https` address, so they will work once the app is on GitHub Pages. Until then, the phone can open the app from your computer when both are on the same Wi-Fi: start the server with `python -m http.server 3000 --bind 0.0.0.0` and open `http://<your computer's IP address>:3000` on the phone.
 
 ## How to use it
 
@@ -85,6 +85,9 @@ Results, the running timer and your settings are saved in the browser's storage 
 
 ```
 index.html      the app page
+manifest.json   the name and icons a phone uses to install the app
+sw.js           the service worker: keeps the files on the phone for use with no internet
+icons/          the app icon
 data/           the exercises and combo workouts the app lists
 assets/         human.glb, the 3D body with its animations (generated)
 tools/          the Blender script that builds human.glb
@@ -121,9 +124,10 @@ The script also saves check pictures to `tools/check/`. The steps are in [tools/
 ```
 python -I _tools/links.py
 python -I _tools/index.py features
+python -I _tools/offline.py
 ```
 
-The first finds broken links between the documents; the second rebuilds `features/_index.md`.
+The first finds broken links between the documents; the second rebuilds `features/_index.md`; the third checks that `sw.js` lists every file the app needs with no internet.
 
 ## Contributing
 

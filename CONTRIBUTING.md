@@ -37,11 +37,13 @@ A part of the app is built to the "Done when" list in its spec, and nothing more
 node data/check.mjs
 python -I _tools/links.py
 python -I _tools/index.py features
+python -I _tools/offline.py
 ```
 
 - The first must write `pass` to `data/check.md`.
 - The second must report `0 broken`.
 - The third rebuilds `features/_index.md`; commit the result if it changed.
+- The fourth must print `pass`. If it names a file, add it to or remove it from the list in `sw.js`.
 
 Then open the app and try your change by hand, at a phone width of 360 px (in the browser's developer tools) and with the keyboard only. Look at the browser console: it must show no errors.
 
