@@ -10,6 +10,7 @@ Built so far: everything under "What the user sees", in `index.html`, opened fro
 
 ## What the user sees
 - Start, Pause and Stop buttons, and the time walked. Start, Pause and Resume are one button.
+- A Cancel button while a walk is in progress, for a walk started by mistake. It asks once, then stops the walk and saves nothing.
 - Estimated steps = minutes walked x the steps per minute of the chosen pace, labelled "estimated".
 - A "Pace" dropdown in plain words (Stroll, Walk, Brisk walk, Jog, Run), on Walk for a new user. Nobody has to know their steps per minute.
 - Changing the pace in the middle of a walk changes only the steps still to come.
@@ -24,6 +25,7 @@ Built so far: everything under "What the user sees", in `index.html`, opened fro
 - [ ] The time is still correct after the screen was locked and reopened.
 - [ ] Changing the pace changes the estimate from that moment on.
 - [ ] A stopped walk appears in the history after a reload.
+- [ ] Cancel stops a walk and adds no line to the history.
 
-## Open questions
-- Should there be a Cancel button that stops a walk without saving it? Today a walk started by mistake can only be ended with Stop, which adds a line to the history. Recommended: yes, together with the same button for combo workouts.
+## Decided
+- A Cancel button that stops a walk without saving it: yes, together with the same button for combo workouts (owner, 2026-12-24).

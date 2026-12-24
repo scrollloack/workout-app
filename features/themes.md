@@ -13,7 +13,7 @@ Built so far: everything under "What the user sees", in `index.html`. Waiting fo
   - **Rows**: the same three places as tabs at the top. Steps, Why and Sets are rows that fold open, one at a time.
   - **Tiles**: a home screen with a picture tile per exercise, a card per combo and a walk card. A back arrow returns to it.
 - Two colour sets for each layout: Light and Dark.
-- A new user gets Tabs in Light. The choice is still there on the next visit.
+- A new user gets Tabs. The colours follow the phone's own light or dark setting until Light or Dark is picked in Look. The choice is still there on the next visit.
 - Every screen fits a phone screen without scrolling the page. What does not fit is folded away (History, Earlier days) or sits behind a tab.
 
 ## Data it uses
@@ -23,9 +23,9 @@ Built so far: everything under "What the user sees", in `index.html`. Waiting fo
 
 ## Done when
 - [ ] The Look window switches between Tabs, Rows and Tiles, and between Light and Dark, at once.
-- [ ] A first visit shows Tabs in Light; after a reload the last choice is back.
+- [ ] A first visit shows Tabs, in Light on a light phone and in Dark on a dark phone; after a reload the last choice is back.
 - [ ] In all six combinations the exercise, combo and walk screens fit a 360 px wide phone without scrolling the page.
 - [ ] In all six combinations every text is easy to read against its background.
 
-## Open questions
-- Should the colours follow the phone's own light or dark setting on a first visit? Today a first visit is always Light, as asked. Recommended: keep Light.
+## Decided
+- The colours follow the phone's own light or dark setting on a first visit: yes (owner, 2026-12-24). Before that a first visit was always Light.

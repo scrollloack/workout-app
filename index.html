@@ -6,11 +6,12 @@
 <title>Workout</title>
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icons/icon.svg">
-<!-- Set the theme before the first paint, so the page never flashes the wrong look. ?theme= and ?mode= exist for screenshots. -->
+<!-- Set the theme before the first paint, so the page never flashes the wrong look. ?theme= and ?mode= exist for screenshots.
+     Until the user picks Light or Dark in Look, the colours follow the phone's own setting. -->
 <script>{
-  const q = new URLSearchParams(location.search), pick = (key, allowed) => allowed.find(v => v === (q.get(key) ?? localStorage.getItem(key))) ?? allowed[0];
+  const q = new URLSearchParams(location.search), pick = (key, allowed, first = allowed[0]) => allowed.find(v => v === (q.get(key) ?? localStorage.getItem(key))) ?? first;
   document.documentElement.dataset.theme = pick('theme', ['a', 'd', 'e']);
-  document.documentElement.className = pick('mode', ['light', 'dark']);
+  document.documentElement.className = pick('mode', ['light', 'dark'], matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
 }</script>
 <!-- Design tokens: spacing, corners, shadows and type sizes from Open Props; colours from Radix Colors. -->
 <link rel="stylesheet" href="vendor/open-props/sizes.min.css">
@@ -95,6 +96,7 @@
   .link{min-height:40px;padding:0;border:0;background:none;color:var(--ink);text-decoration:underline}
   .check{display:flex;align-items:center;gap:8px;min-height:44px}
   .check input{width:20px;height:20px;accent-color:var(--accent)}
+  .check .link{margin-left:auto}
   .m{margin:0 0 2px;font-size:14px;color:var(--text-2)}
   .dot{display:inline-block;width:9px;height:9px;margin-right:5px;border-radius:50%}
   ol{margin:0;padding-left:22px}
@@ -383,7 +385,8 @@ function workoutInfo(w) {
       ${w.kind === 'amrap' ? '<button class="btn" type="button" id="round" data-act="round">+1 round</button>' : ''}
       <button class="btn" type="button" id="finish" data-act="finish">Finish</button>
     </div>
-    <label class="m check"><input type="checkbox" id="buzz"> Vibrate at each new minute</label>`}
+    <div class="check"><label class="m check"><input type="checkbox" id="buzz"> Vibrate at each new minute</label>
+      <button class="link" type="button" id="cancel" data-act="cancel">Cancel</button></div>`}
     <details><summary>History</summary>
     ${results.filter(r => r.id === w.id).slice(0, 5).map(r => `<p class="m">${dateText(r.at)} · ${
       LEVELS.find(l => l.id === r.level)?.name ?? r.level} · ${resultText(w, r)}</p>`).join('') || '<p class="m">No finished workouts yet.</p>'}</details>`;
@@ -424,6 +427,7 @@ function drawTimer() {
   $('start').disabled = r.over;
   $('finish').disabled = !timer;
   if ($('round')) $('round').disabled = !timer;
+  $('cancel').hidden = !timer;
 }
 
 // ---------- walk timer ----------
@@ -440,6 +444,7 @@ const walkInfo = () => `<p class="clock" id="walkclock" role="timer" aria-live="
   <div class="row">
     <button class="btn go" type="button" id="walkstart" data-act="walk"></button>
     <button class="btn" type="button" id="walkstop" data-act="stop">Stop</button>
+    <button class="link" type="button" id="walkcancel" data-act="cancelwalk">Cancel</button>
   </div>
   <label class="field">Pace<select id="pace">${PACES.map(p =>
     `<option value="${p.id}"${p === pace() ? ' selected' : ''}>${p.name} · about ${p.steps} steps a minute</option>`).join('')}</select></label>
@@ -452,6 +457,7 @@ function drawWalk() {
   set($('walksteps'), stepsText(walkSteps()) + ' (estimated)');
   set($('walkstart'), !walk ? 'Start' : walk.pausedAt ? 'Resume' : 'Pause');
   $('walkstop').disabled = !walk;
+  $('walkcancel').hidden = !walk;
 }
 
 // A bar that shows a running combo or walk while another screen is open, and leads back to it.
@@ -464,6 +470,24 @@ function drawMini() {
 }
 
 const buzz = pattern => { if (localStorage.getItem('buzz') !== 'off') navigator.vibrate?.(pattern); };
+
+// Keep the screen on while a combo runs: a locked phone cannot vibrate at the new minute.
+// The phone drops the hold when the app is hidden, so it is asked for again when the app is back.
+let awake = null; // the hold on the screen, while there is one
+function keepAwake() {
+  if (!navigator.wakeLock) return; // an old browser: the clock still runs
+  const want = timer && !timer.pausedAt && document.visibilityState === 'visible';
+  if (want && !awake) {
+    const mine = awake = navigator.wakeLock.request('screen')
+      .then(hold => { hold.onrelease = () => { if (awake === mine) awake = null; }; return hold; })
+      .catch(() => { if (awake === mine) awake = null; }); // refused, for example on low battery
+  } else if (!want && awake) {
+    awake.then(hold => hold?.release());
+    awake = null;
+  }
+}
+document.addEventListener('visibilitychange', keepAwake);
+keepAwake(); // a combo was running when the app was closed
 setInterval(() => {
   if (timer && !timer.pausedAt) {
     const w = WORKOUTS.find(x => x.id === timer.id), seconds = elapsed(timer), total = plan(w, timer.level).minutes * 60;
@@ -471,6 +495,7 @@ setInterval(() => {
       timer.pausedAt = timer.start + timer.paused + total * 1000;
       buzz([300, 150, 300]);
       save('timer', timer);
+      keepAwake(); // the clock has stopped: let the screen sleep again
     } else if (Math.floor(seconds / 60) > timer.minute) { // a new minute has begun
       timer.minute = Math.floor(seconds / 60);
       buzz(200);
@@ -495,6 +520,9 @@ const ACTIONS = {
     save('results', results);
     timer = null;
   },
+  // Cancel ends a combo or a walk started by mistake and saves nothing. It asks first, because it cannot be undone.
+  cancel() { if (confirm('Stop this combo without saving it?')) timer = null; },
+  cancelwalk() { if (confirm('Stop this walk without saving it?')) walk = null; },
   walk() { // Start, Pause and Resume of the walk are the same button
     const now = Date.now();
     if (!walk) walk = { start: now, paused: 0, pausedAt: null, steps: 0, since: 0 };
@@ -529,7 +557,8 @@ document.onclick = e => {
   ACTIONS[d.act]();
   save('timer', timer);
   save('walk', walk);
-  if (['finish', 'stop'].includes(d.act)) return show(); // the history gains a line, and after a combo the level unlocks
+  keepAwake();
+  if (['finish', 'stop', 'cancel', 'cancelwalk'].includes(d.act)) return show(); // the history gains a line, and after a combo the level unlocks
   for (const b of info.querySelectorAll('[data-level]')) b.disabled = !!timer;
   drawTimer();
   drawWalk();

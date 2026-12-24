@@ -74,11 +74,11 @@ To see a change on a phone before it is published, put the phone on the same Wi-
 
 ## How to use it
 
-- **Look**: the palette button at the top right changes the layout (Tabs, Rows or Tiles) and the colours (Light or Dark). The app starts in Tabs and Light.
+- **Look**: the palette button at the top right changes the layout (Tabs, Rows or Tiles) and the colours (Light or Dark). The app starts in Tabs, in Light or Dark as your phone is set.
 - **Exercise**: open Exercises and tap the exercise name at the top to choose another. Drag the figure to rotate it, pinch or scroll to zoom, and use the Play / Pause button on the picture. "Steps" and "Why" are under the figure.
 - **Sets**: open "Sets" under an exercise, set your reps with the minus and plus buttons and tap "Add set". Today's sets and their total show at once; earlier days are folded under "Earlier days".
-- **Combo workout**: open Combos, tap the combo name at the top to choose another, and set your level. Tap Start. Tap "+1 round" after each round of Cindy, and Finish at the end. The result is added to "History" under the timer.
-- **Walk timer**: open Walk, then tap Start. Stop saves the walk. Pick your pace (Stroll, Walk, Brisk walk, Jog or Run) and change it when you speed up or slow down. The steps are an estimate from the time and the pace, not a real count.
+- **Combo workout**: open Combos, tap the combo name at the top to choose another, and set your level. Tap Start. Tap "+1 round" after each round of Cindy, and Finish at the end. Cancel stops a combo started by mistake and saves nothing. The screen stays on while a combo runs. The result is added to "History" under the timer.
+- **Walk timer**: open Walk, then tap Start. Stop saves the walk; Cancel ends it without saving. Pick your pace (Stroll, Walk, Brisk walk, Jog or Run) and change it when you speed up or slow down. The steps are an estimate from the time and the pace, not a real count.
 - Tap a movement in a combo to see its animation. A bar at the bottom shows the running clock; tap it to go back.
 - The timer keeps correct time while the screen is locked.
 

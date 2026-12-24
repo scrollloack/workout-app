@@ -31,5 +31,5 @@ Built last, when the other parts are done.
 - [ ] With the phone in airplane mode, the app still opens and plays an exercise.
 - [ ] A new version reaches the phone on the next visit with internet.
 
-## Open questions
-- Should the app stop working in the browser after 3 to 5 minutes until it is installed, to save GitHub Pages traffic? Asked by the owner on 2026-12-24. Recommended: no. Measured on the live site: a first visit downloads about 1 MB, so the 100 GB a month covers about 96,000 first visits. A later visit downloads nothing, because the files are already saved on the phone, and playing an animation downloads nothing. An installed app loads from the same address as the browser tab, so forcing the install saves no traffic. It would also lock out iPhone and Firefox users, who cannot install this way.
+## Decided
+- No time limit in the browser before the install (owner, 2026-12-24). It would save no traffic: measured on the live site, a first visit downloads about 1 MB, so the 100 GB a month covers about 96,000 first visits; a later visit downloads nothing, and playing an animation downloads nothing. An installed app loads from the same address as the browser tab. A limit would also lock out iPhone and Firefox users, who cannot install this way.

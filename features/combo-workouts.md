@@ -15,6 +15,8 @@ Built so far: everything under "What the user sees", in `index.html`. Waiting fo
 - The plan is scaled to the level chosen on the [dashboard](dashboard.md): minutes and reps only.
 - A vibration at each new minute, with a switch to turn it off.
 - Start, Pause and Finish buttons. Start, Pause and Resume are one button.
+- A Cancel button while a combo is in progress, for a combo started by mistake. It asks once, then stops the combo and saves nothing.
+- The screen stays on while a combo runs, so the phone can vibrate at each new minute. It may sleep again while the combo is paused or its time is up.
 - One combo at a time: while one is in progress the level is locked, and other screens show a bar at the bottom with its name and clock that leads back to it.
 - When the time of a countdown runs out the clock stops at 00:00 and waits for Finish.
 - Tapping a movement opens it in the [exercise viewer](exercise-viewer.md).
@@ -29,7 +31,9 @@ Built so far: everything under "What the user sees", in `index.html`. Waiting fo
 - [ ] The timer keeps correct time when the screen is locked and reopened.
 - [ ] A finished workout appears in the history after a reload.
 - [ ] The phone vibrates at each new minute, and not when the switch is off.
+- [ ] Cancel stops a combo and adds no line to the history.
+- [ ] The screen stays on while a combo runs.
 
-## Open questions
-- Should there be a Cancel button that stops a combo without saving it? Today the only way out of a started combo is Finish, which adds a line to the history. Recommended: yes.
-- Should the app keep the screen on while a combo runs? With the screen locked the time stays right, but the phone cannot vibrate until it is opened again. Recommended: yes.
+## Decided
+- A Cancel button that stops a combo without saving it: yes (owner, 2026-12-24).
+- Keep the screen on while a combo runs: yes (owner, 2026-12-24).
