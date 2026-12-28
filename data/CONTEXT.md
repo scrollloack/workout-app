@@ -6,6 +6,7 @@ One job: hold every exercise, every combo workout, the levels and the walking pa
 - Working (this run): the request, naming the exercise or workout to add or change
 - Reference (every run): `exercises.js`
 - Reference (every run): `workouts.js`
+- Reference (only when building a parked workout): `posture-reset.md`, `loosen-up.md`. Plans to build later: the exercises, the workout and the timer changes, ready to paste. The app never reads them.
 - Reference (only when choosing a new exercise): `movekit-exercises.md`, a catalogue of 711 exercises with their muscles and equipment. Search it for a name; do not read it whole. The app never reads it.
 - Reference (only when building a parked workout): `posture-reset.md`, `loosen-up.md`. Plans to build later: the exercises, the workout and the timer changes, ready to paste. The app never reads them.
 
